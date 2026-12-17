@@ -1,0 +1,19 @@
+{
+  "name": "看美劇學英文影片數據儀表板",
+  "short_name": "Bella 儀表板",
+  "description": "看美劇學英文 with Bella 公開長影片數據儀表板（EDA + DEA）",
+  "lang": "zh-Hant",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0e7c6b",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

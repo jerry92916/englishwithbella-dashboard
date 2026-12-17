@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0e7c6b">
+<meta name="description" content="看美劇學英文 with Bella 公開長影片數據儀表板：EDA 探索分析與 DEA 效率分析，可安裝、離線開啟。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bella 儀表板">
+<title>看美劇學英文影片數據儀表板</title>
+<script src="assets/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef1f4; --ink:#16202a; --muted:#5b6b7a; --line:#d8dfe6;
+  --accent:#0e7c6b; --accent2:#c2410c; --accent-soft:#e2f2ee; --gold:#b45309;
+  --chip:#e8edf1; --shadow:0 1px 3px rgba(16,32,42,.08);
+  --good:#0e7c6b; --bad:#b91c1c;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0f151b; --surface:#18222c; --surface2:#1f2c38; --ink:#e8eef3; --muted:#9db0c0; --line:#2c3d4d;
+  --accent:#2dd4bf; --accent2:#fb923c; --accent-soft:#12332e; --chip:#243443; --shadow:0 1px 3px rgba(0,0,0,.4); --gold:#fbbf24; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,select,input{font:inherit;min-height:36px}
+a{color:var(--accent)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 48px}
+header.top{padding:26px 0 6px}
+header.top h1{font-size:clamp(24px,4.5vw,36px);line-height:1.25;margin:0 0 8px;letter-spacing:.01em}
+header.top h1 .en{color:var(--accent)}
+header.top p.lede{margin:0;color:var(--muted);font-size:15px;max-width:760px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.meta-row span{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12.5px;color:var(--muted)}
+.meta-row span b{color:var(--ink)}
+/* filters */
+.filters{position:sticky;top:0;z-index:30;background:var(--bg);padding:14px 0 10px}
+.filters-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px}
+.filters-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px 16px;align-items:end}
+.fg{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fg label,.fg .lab{font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.02em}
+.fg input[type=text],.fg select{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--ink);width:100%}
+.fg input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.range-val{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.year-checks{display:flex;flex-wrap:wrap;gap:6px}
+.year-checks label{display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;min-height:32px;color:var(--ink);font-weight:500}
+.year-checks input{accent-color:var(--accent);width:16px;height:16px}
+.switch-row{display:flex;align-items:flex-start;gap:9px;min-height:36px}
+.switch{position:relative;width:46px;height:36px;flex:none;display:inline-block}
+.switch input{position:absolute;inset:0;width:46px;height:36px;margin:0;cursor:pointer;opacity:0.01}
+.switch .track{position:absolute;top:5px;left:0;width:46px;height:26px;background:var(--line);border-radius:999px;transition:.15s;pointer-events:none}
+.switch .track:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch input:checked + .track{background:var(--accent)}
+.switch input:checked + .track:after{left:23px}
+.switch input:focus-visible + .track{outline:2px solid var(--accent);outline-offset:2px}
+.switch-row .sl{font-size:13.5px;font-weight:600;padding-top:7px}
+.btn{background:var(--surface2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:7px 14px;cursor:pointer;font-weight:600;font-size:13.5px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){.btn.primary{color:#06251f}}
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:16px 0 6px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+.kpi .k-lab{font-size:12.5px;color:var(--muted);font-weight:700}
+.kpi .k-val{font-size:clamp(20px,2.6vw,27px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px}
+.kpi .k-sub{font-size:12px;color:var(--muted)}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,1fr)}}
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 14px}
+.tabs button{background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700;font-size:14px;min-height:38px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+.card h2{font-size:19px;margin:0 0 4px}
+.card h3{font-size:15.5px;margin:18px 0 8px}
+.card p.note{color:var(--muted);font-size:13.5px;margin:4px 0 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+.chart-box{position:relative;height:320px}
+.chart-box.tall{height:440px}
+.chart-box.short{height:240px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}
+th{color:var(--muted);font-size:12.5px;white-space:nowrap}
+td.t, th.t{text-align:left}
+.tbl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tbl-scroll table{min-width:640px}
+.heat{display:grid;gap:3px}
+.heat .cell{border-radius:6px;padding:8px 4px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;color:#fff;min-height:36px;display:flex;align-items:center;justify-content:center}
+.heat .hcell{background:transparent;color:var(--muted);font-weight:700;font-size:11.5px;padding:4px 2px;word-break:break-all}
+.callout{background:var(--accent-soft);border-radius:12px;padding:13px 16px;font-size:14px;margin-top:12px}
+.callout.warn{background:var(--surface2)}
+.findings{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+@media(max-width:820px){.findings{grid-template-columns:1fr}}
+.finding{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px 17px;box-shadow:var(--shadow)}
+.finding .big{font-size:24px;font-weight:800;color:var(--accent)}
+.finding p{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
+.pill{display:inline-block;background:var(--chip);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700}
+.eff1{color:var(--good);font-weight:800}
+footer{color:var(--muted);font-size:12.5px;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+.empty-msg{display:none;background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted);margin-bottom:14px}
+@media(max-width:760px){
+  .filters-grid{grid-template-columns:1fr 1fr}
+  .filters-grid .fg{grid-column:span 2 !important}
+  .filters-grid .fg.half{grid-column:span 1 !important}
+  .heat .cell{font-size:10.5px;padding:6px 1px;min-height:32px}
+  .heat .hcell{font-size:10px}
+  .card{padding:14px}
+  .chart-box{height:260px}
+  .chart-box.tall{height:360px}
+  .grid2,.findings{min-width:0}
+  .grid2>*{min-width:0}
+  .kpis#deaKpis{grid-template-columns:1fr !important}
+}
+.grid2>*,.findings>*,.kpi{min-width:0}
+.card{overflow:hidden}
+.tbl-scroll{max-width:100%}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg select{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--ink)}
+.inline-controls{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-bottom:12px}
+.inline-controls .fg{min-width:150px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <h1>看美劇學英文 <span class="en">with Bella</span>｜影片數據儀表板</h1>
+  <p class="lede">頻道公開長影片的探索分析：觀看分佈、時間趨勢、作品去重排行榜、互動散佈與 DEA 效率前緣。所有圖表會即時跟著下方篩選條件重算。</p>
+  <div class="meta-row">
+    <span>資料範圍 <b>2022-05-03 ～ 2026-12-09</b></span>
+    <span>擷取時間 <b>2026-12-10</b>（Asia/Taipei）</span>
+    <span>不含 Shorts、直播與會員限定影片</span>
+    <span>上架天數基準日 <b>2026-12-10</b></span>
+  </div>
+</header>
+
+<div class="filters"><div class="filters-card"><div class="filters-grid">
+  <div class="fg" style="grid-column:span 4"><span class="lab">發布年份</span><div class="year-checks" id="yearChecks"></div></div>
+  <div class="fg" style="grid-column:span 3"><label for="kw">標題關鍵字</label><input type="text" id="kw" placeholder="例如：摩登家庭、Friends、獅子王"></div>
+  <div class="fg" style="grid-column:span 2"><label for="minViews">最低觀看次數 <span class="range-val" id="minViewsVal">0</span></label><input type="range" id="minViews" min="0" max="1050833" step="1000" value="0"></div>
+  <div class="fg" style="grid-column:span 3"><label>時長範圍（分鐘）<span class="range-val" id="durVal"></span></label>
+    <div style="display:flex;gap:8px;align-items:center"><input type="range" id="durMin" min="0" max="53" step="1" value="0" aria-label="最短時長"><input type="range" id="durMax" min="0" max="53" step="1" value="53" aria-label="最長時長"></div></div>
+  <div class="fg" style="grid-column:span 2"><label for="topN">排行榜筆數</label><select id="topN"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></div>
+  <div class="fg" style="grid-column:span 3"><span class="lab">排行榜去重</span><div class="switch-row"><span class="switch"><input type="checkbox" id="dedup" checked><span class="track"></span></span><span class="sl">依作品／系列去重（同系列只留最佳一支）</span></div></div>
+  <div class="fg" style="grid-column:span 3"><span class="lab">&nbsp;</span><div><button class="btn" id="resetBtn" type="button">重設篩選</button> <span class="range-val" id="filterCount"></span></div></div>
+</div></div></div>
+
+<section class="kpis" id="kpis"></section>
+<div class="empty-msg" id="emptyMsg">目前篩選條件下沒有影片，請放寬年份、關鍵字或觀看／時長條件。</div>
+
+<nav class="tabs" role="tablist" aria-label="分析分頁">
+  <button role="tab" aria-selected="true" data-tab="eda">EDA 總覽</button>
+  <button role="tab" aria-selected="false" data-tab="trend">時間趨勢</button>
+  <button role="tab" aria-selected="false" data-tab="rank">排行榜（去重）</button>
+  <button role="tab" aria-selected="false" data-tab="scatter">互動散佈</button>
+  <button role="tab" aria-selected="false" data-tab="dea">DEA 效率</button>
+  <button role="tab" aria-selected="false" data-tab="table">資料表</button>
+</nav>
+
+<!-- EDA -->
+<section class="panel active" id="panel-eda">
+  <div class="findings">
+    <div class="finding"><div class="big">0.97</div><p>觀看與按讚的相關（log 轉換後 Pearson）——按讚幾乎跟著觀看走，單看按讚數排名和看觀看數差不多。</p></div>
+    <div class="finding"><div class="big">右偏長尾</div><p>觀看中位數遠低於平均數：少數爆款拉高平均。跨期比較請看「每日觀看」，別直接比累積觀看。</p></div>
+    <div class="finding"><div class="big">0.27</div><p>時長與觀看僅弱相關——長不必然紅，作品與題材本身比片長更關鍵。</p></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>資料品質與敘述統計</h2><p class="note">遺漏值檢查（每欄遺漏筆數）與主要數值欄位的敘述統計，隨篩選即時更新。</p><div id="missingTbl"></div><h3>敘述統計</h3><div class="tbl-scroll" id="descTbl"></div></div>
+    <div class="card"><h2>觀看次數分佈（log 尺度）</h2><p class="note">橫軸為 log₁₀ 觀看次數的分箱。分佈明顯右偏：大多數影片集中在 1 萬～5 萬，尾巴拉得很長。</p><div class="chart-box"><canvas id="histChart"></canvas></div></div>
+  </div>
+  <div class="card"><h2>各年份觀看次數分佈</h2><p class="note">箱型圖（log 尺度）：盒內為中間 50% 影片，橫線為中位數，鬚線為 1.5×IQR 範圍，點為離群值。早期年份累積時間長，觀看普遍較高。</p><div id="boxPlot"></div></div>
+  <div class="card"><h2>變數相關性熱力圖</h2><p class="note">log1p 轉換後的 Pearson 相關係數。紅＝正相關、藍＝負相關。</p><div class="heat" id="heat"></div>
+    <div class="callout">判讀：觀看與按讚（0.97）、留言（0.89）高度相關；上架天數與觀看約 0.62，是典型的累積效應——發布越久看的人越多。因此跨年份、跨時期比較熱度時，應同時看每日觀看（views_per_day）。</div></div>
+  <div class="card"><h2>爆款離群值（IQR 法）</h2><p class="note">以 log 觀看數的四分位距判定：高於 Q3 + 1.5×IQR 的影片列為爆款離群。</p><div class="tbl-scroll" id="outlierTbl"></div></div>
+</section>
+
+<!-- TREND -->
+<section class="panel" id="panel-trend">
+  <div class="grid2">
+    <div class="card" style="grid-column:1/-1"><h2>每月發布量與觀看中位數</h2><p class="note">長條＝當月發布支數（右軸），折線＝當月影片的觀看中位數（左軸）。2023 年 6 月有一波摩登家庭與 Friends 的密集連載。</p><div class="chart-box tall"><canvas id="monthlyChart"></canvas></div></div>
+    <div class="card"><h2>各年份累積總觀看</h2><p class="note">該年發布影片至今的觀看總和。2023 年最高，主因是《獅子王》單支破百萬。</p><div class="chart-box"><canvas id="yearTotalChart"></canvas></div></div>
+    <div class="card"><h2>各年份每日觀看中位數</h2><p class="note">以觀看 ÷ 上架天數校正累積時間後再取中位數，這是跨年份比較熱度較公平的看法。</p><div class="chart-box"><canvas id="yearVpdChart"></canvas></div></div>
+  </div>
+  <div class="card"><h2>年度彙總</h2><div class="tbl-scroll" id="yearTbl"></div></div>
+</section>
+
+<!-- RANK -->
+<section class="panel" id="panel-rank">
+  <div class="card">
+    <h2>排行榜</h2>
+    <div class="inline-controls">
+      <div class="fg"><label for="rankMetric">排名指標</label><select id="rankMetric">
+        <option value="views" selected>觀看次數</option><option value="views_per_day">每日觀看</option><option value="likes">按讚數</option>
+        <option value="comments">留言數</option><option value="like_rate_pct">按讚率 %</option><option value="comments_per_1k">每千觀看留言數</option>
+      </select></div>
+      <p class="note" style="margin:0;flex:1;min-width:220px">去重開啟時，同一作品／系列只保留該指標最高的一支（「其他／單集」不合併）。系列判定：優先取標題《》內容（去掉 Part／No. 編號），否則比對已知系列關鍵字。</p>
+    </div>
+    <div class="chart-box tall"><canvas id="rankChart"></canvas></div>
+    <div class="tbl-scroll" id="rankTbl" style="margin-top:14px"></div>
+  </div>
+  <div class="card"><h2>作品／系列彙總</h2><p class="note">不含「其他／單集」，依系列總觀看排序（圖取前 15 名）。摩登家庭與 Friends 靠連載支數累積，獅子王靠單支爆款。</p><div class="chart-box tall"><canvas id="frChart"></canvas></div><div class="tbl-scroll" id="frTbl" style="margin-top:14px"></div></div>
+</section>
+
+<!-- SCATTER -->
+<section class="panel" id="panel-scatter">
+  <div class="card"><h2>互動散佈圖</h2>
+    <div class="inline-controls">
+      <div class="fg"><label for="sx">X 軸</label><select id="sx"></select></div>
+      <div class="fg"><label for="sy">Y 軸</label><select id="sy"></select></div>
+      <div class="fg"><label for="ssize">點大小</label><select id="ssize"><option value="likes">按讚數</option><option value="comments">留言數</option><option value="views">觀看次數</option><option value="duration_min">時長（分鐘）</option></select></div>
+      <div class="fg"><span class="lab">軸尺度</span><div style="display:flex;gap:14px"><label style="display:inline-flex;gap:5px;align-items:center;min-height:36px;font-size:13.5px"><input type="checkbox" id="logx" style="width:16px;height:16px;accent-color:var(--accent)"> X log</label><label style="display:inline-flex;gap:5px;align-items:center;min-height:36px;font-size:13.5px"><input type="checkbox" id="logy" checked style="width:16px;height:16px;accent-color:var(--accent)"> Y log</label></div></div>
+    </div>
+    <div class="chart-box tall"><canvas id="scatterChart"></canvas></div>
+    <p class="note">點一下圖上的點可開啟該影片。試試：X＝上架天數、Y＝觀看，看累積效應；把 Y 換成每日觀看，就是校正後的熱度。長片（20 分鐘以上）的每日觀看中位數約 74.6 次，約為 10–20 分鐘（32.2 次）的 2.3 倍——但 2025 年後的長片僅 5 支且多為完整電影解析，選題本身也可能是原因。</p>
+  </div>
+</section>
+
+<!-- DEA -->
+<section class="panel" id="panel-dea">
+  <div class="card"><h2>DEA 資料包絡分析（CCR・投入導向）</h2>
+    <p class="note">把每支影片視為一個決策單位（DMU）：投入＝時長（分鐘）＋上架天數（製作與曝光成本的代理），產出＝觀看＋按讚＋留言。效率 θ∈(0,1]，θ＝1 位於效率前緣；θ 越低，代表以同等投入本可換得更多產出。效率值以全部 103 支影片為樣本、於建置時用線性規劃（CCR 模型）預先求解，篩選只改變顯示範圍，不重算前緣。</p>
+    <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:6px" id="deaKpis"></div>
+    <div class="grid2">
+      <div><h3>效率值分佈</h3><div class="chart-box"><canvas id="deaHist"></canvas></div></div>
+      <div><h3>時長 vs 觀看（顏色＝效率）</h3><div class="chart-box"><canvas id="deaScatter"></canvas></div></div>
+    </div>
+    <h3>效率前緣影片（θ＝1）</h3><div class="tbl-scroll" id="frontierTbl"></div>
+    <h3>效率最低的 10 支（改善空間最大）</h3><div class="tbl-scroll" id="lowestTbl"></div>
+    <div class="callout warn">限制：時長與上架天數只是成本／曝光的粗略代理，未納入製作成本、縮圖、標題、演算法推薦與會員限定影片；上架僅 1 天的最新影片因分母極小容易衝上前緣。DEA 適合做相對比較與找標竿，不宜當絕對績效。</div>
+  </div>
+</section>
+
+<!-- TABLE -->
+<section class="panel" id="panel-table">
+  <div class="card"><h2>資料表</h2>
+    <p class="note">顯示目前篩選後的影片（依發布日新到舊）。點欄位標題可排序；「開啟」連到 YouTube 原影片。</p>
+    <div style="margin-bottom:12px"><button class="btn primary" id="dlBtn" type="button">下載篩選後 CSV</button></div>
+    <div class="tbl-scroll" id="dataTbl"></div>
+  </div>
+</section>
+
+<footer>方法：EDA（分佈、log 相關、IQR 離群、時間校正）＋ DEA-CCR 投入導向線性規劃。衍生欄位：age_days 以 2026-12-10 為基準（最少 1 天）、views_per_day＝views÷age_days、like_rate_pct＝likes÷views×100、comments_per_1k＝comments÷views×1000。觀看、按讚、留言為 2026-12-10 擷取當下的數值，之後會隨時間變動。原始欄位：video_id, title, publish_date, duration_sec, views, likes, comments, url。</footer>
+</div>
+
+<script>
+var RAW = [{"video_id":"LO2joQWvzSw","title":"看美劇學英文｜《破產姊妹》：一匹馬換來的第一次交心","publish_date_str":"2026-12-09","duration_sec":1032,"views":1452,"likes":30,"comments":0,"url":"https:\/\/www.youtube.com\/watch?v=LO2joQWvzSw","duration_min":17.2,"age_days":1,"views_per_day":1452.0,"like_rate_pct":2.0661157025,"comments_per_1k":0.0,"year":2026,"franchise":"破產姊妹","dea":1.0},{"video_id":"2AHhtmXrxo8","title":"看好萊塢名人 Constance Wu  訪談學最地道的高階美式英文！","publish_date_str":"2026-11-18","duration_sec":1307,"views":1776,"likes":19,"comments":1,"url":"https:\/\/www.youtube.com\/watch?v=2AHhtmXrxo8","duration_min":21.7833333333,"age_days":22,"views_per_day":80.7272727273,"like_rate_pct":1.0698198198,"comments_per_1k":0.5630630631,"year":2026,"franchise":"其他／單集","dea":0.1553378999},{"video_id":"TwVmjK6gkU0","title":"Costco 大採購 ! 看情境喜劇 Fresh off the boat 學最道地的美式生活美語！","publish_date_str":"2026-09-22","duration_sec":652,"views":11349,"likes":130,"comments":3,"url":"https:\/\/www.youtube.com\/watch?v=TwVmjK6gkU0","duration_min":10.8666666667,"age_days":79,"views_per_day":143.6582278481,"like_rate_pct":1.1454753723,"comments_per_1k":0.2643404705,"year":2026,"franchise":"Fresh off the boat","dea":0.1612543325},{"video_id":"Jy8K2KF4DVY","title":"課本學不到的道地美語！看《Hacks》掌握「I'm still X」、「Sleep on the couch」與美式博弈行話","publish_date_str":"2026-09-10","duration_sec":799,"views":6974,"likes":82,"comments":4,"url":"https:\/\/www.youtube.com\/watch?v=Jy8K2KF4DVY","duration_min":13.3166666667,"age_days":91,"views_per_day":76.6373626374,"like_rate_pct":1.175795813,"comments_per_1k":0.5735589332,"year":2026,"franchise":"Hacks","dea":0.1559710692},{"video_id":"WUwgd54xNnM","title":"【看 Vlog 學英文】夢幻書房 & 辦公室開箱 ｜ 家居設計 \/ 定制櫥櫃 \/ 經典口語片語精講","publish_date_str":"2026-08-17","duration_sec":974,"views":9321,"likes":104,"comments":5,"url":"https:\/\/www.youtube.com\/watch?v=WUwgd54xNnM","duration_min":16.2333333333,"age_days":115,"views_per_day":81.052173913,"like_rate_pct":1.1157601116,"comments_per_1k":0.5364231306,"year":2026,"franchise":"其他／單集","dea":0.1543120013},{"video_id":"ZmTWVYrEu2A","title":"這集太經典！2 broke girls《破產姐妹》Horrible Horrible Note 到底有多搞笑？","publish_date_str":"2026-08-06","duration_sec":876,"views":11215,"likes":230,"comments":8,"url":"https:\/\/www.youtube.com\/watch?v=ZmTWVYrEu2A","duration_min":14.6,"age_days":126,"views_per_day":89.0079365079,"like_rate_pct":2.0508247882,"comments_per_1k":0.7133303611,"year":2026,"franchise":"破產姐妹","dea":0.2256035423},{"video_id":"NcqrfdhDx84","title":"2026年看《獅子王》學比課本更實用的英文表達","publish_date_str":"2026-05-27","duration_sec":1119,"views":21898,"likes":164,"comments":16,"url":"https:\/\/www.youtube.com\/watch?v=NcqrfdhDx84","duration_min":18.65,"age_days":197,"views_per_day":111.1573604061,"like_rate_pct":0.7489268426,"comments_per_1k":0.7306603343,"year":2026,"franchise":"獅子王","dea":0.2888677327},{"video_id":"9GfNbe1aVWg","title":"聽懂電影英文其實沒有那麼難！用《17 Again》學最真實的英文表達","publish_date_str":"2026-05-20","duration_sec":787,"views":5324,"likes":130,"comments":13,"url":"https:\/\/www.youtube.com\/watch?v=9GfNbe1aVWg","duration_min":13.1166666667,"age_days":204,"views_per_day":26.0980392157,"like_rate_pct":2.4417731029,"comments_per_1k":2.4417731029,"year":2026,"franchise":"17 Again","dea":0.2269651046},{"video_id":"ObV3lfFq_Qo","title":"老外描述工作的方式跟你想的不一樣 | 跟 Materialists 學英文","publish_date_str":"2026-05-06","duration_sec":828,"views":12035,"likes":177,"comments":4,"url":"https:\/\/www.youtube.com\/watch?v=ObV3lfFq_Qo","duration_min":13.8,"age_days":218,"views_per_day":55.2064220183,"like_rate_pct":1.4707104279,"comments_per_1k":0.3323639385,"year":2026,"franchise":"其他／單集","dea":0.0653535354},{"video_id":"XHADsKuu7dI","title":"看《阿拉丁》學英文！這些超實用口語短句你一定要會✨","publish_date_str":"2026-04-29","duration_sec":1154,"views":7848,"likes":160,"comments":15,"url":"https:\/\/www.youtube.com\/watch?v=XHADsKuu7dI","duration_min":19.2333333333,"age_days":225,"views_per_day":34.88,"like_rate_pct":2.0387359837,"comments_per_1k":1.9113149847,"year":2026,"franchise":"阿拉丁","dea":0.2372114436},{"video_id":"bySeUqhGESY","title":"看 Superstore 學最道地的日常英文🔥","publish_date_str":"2026-04-15","duration_sec":722,"views":6148,"likes":159,"comments":10,"url":"https:\/\/www.youtube.com\/watch?v=bySeUqhGESY","duration_min":12.0333333333,"age_days":239,"views_per_day":25.7238493724,"like_rate_pct":2.5862068966,"comments_per_1k":1.626545218,"year":2026,"franchise":"其他／單集","dea":0.1491159582},{"video_id":"nRyod6-o7nY","title":"原來他們私下這樣說話！《Young Sheldon》演員英文大揭秘","publish_date_str":"2026-04-02","duration_sec":635,"views":2828,"likes":72,"comments":2,"url":"https:\/\/www.youtube.com\/watch?v=nRyod6-o7nY","duration_min":10.5833333333,"age_days":252,"views_per_day":11.2222222222,"like_rate_pct":2.5459688826,"comments_per_1k":0.7072135785,"year":2026,"franchise":"Young Sheldon","dea":0.0282954679},{"video_id":"K9u95_SPuYI","title":"原來美國人這樣聊天！看《Young Sheldon》演員訪談才知道","publish_date_str":"2026-03-25","duration_sec":674,"views":3306,"likes":78,"comments":7,"url":"https:\/\/www.youtube.com\/watch?v=K9u95_SPuYI","duration_min":11.2333333333,"age_days":260,"views_per_day":12.7153846154,"like_rate_pct":2.3593466425,"comments_per_1k":2.1173623714,"year":2026,"franchise":"Young Sheldon","dea":0.0959816459},{"video_id":"zps11q5quSw","title":"看訪談學英文：原來他們是這樣說英文的...","publish_date_str":"2026-03-11","duration_sec":830,"views":4034,"likes":93,"comments":3,"url":"https:\/\/www.youtube.com\/watch?v=zps11q5quSw","duration_min":13.8333333333,"age_days":274,"views_per_day":14.7226277372,"like_rate_pct":2.3054040654,"comments_per_1k":0.7436787308,"year":2026,"franchise":"其他／單集","dea":0.0390202444},{"video_id":"JlfB-u3Cj-0","title":"社交媒體是雙面刃？谷愛凌這段英文說得太好了","publish_date_str":"2026-02-18","duration_sec":1059,"views":10893,"likes":285,"comments":29,"url":"https:\/\/www.youtube.com\/watch?v=JlfB-u3Cj-0","duration_min":17.65,"age_days":295,"views_per_day":36.9254237288,"like_rate_pct":2.6163591297,"comments_per_1k":2.6622601671,"year":2026,"franchise":"其他／單集","dea":0.3501952826},{"video_id":"cRVpy-8ROfs","title":"Elon Musk 預言：未來，大多數工作都不再需要人類？","publish_date_str":"2026-02-11","duration_sec":847,"views":4826,"likes":124,"comments":2,"url":"https:\/\/www.youtube.com\/watch?v=cRVpy-8ROfs","duration_min":14.1166666667,"age_days":302,"views_per_day":15.9801324503,"like_rate_pct":2.5694156651,"comments_per_1k":0.4144218815,"year":2026,"franchise":"其他／單集","dea":0.0289852947},{"video_id":"RElbvsBo6-I","title":"【穿 Prada 的惡魔😈】偷聽他們怎麼講英文！精選片段解析","publish_date_str":"2026-01-27","duration_sec":742,"views":21360,"likes":460,"comments":13,"url":"https:\/\/www.youtube.com\/watch?v=RElbvsBo6-I","duration_min":12.3666666667,"age_days":317,"views_per_day":67.38170347,"like_rate_pct":2.1535580524,"comments_per_1k":0.6086142322,"year":2026,"franchise":"穿Prada的惡魔","dea":0.1462280422},{"video_id":"8Pamk3yfvxQ","title":"【看電影學英文】《The Internship 實習大叔》生活場景英文對話一次學會","publish_date_str":"2026-01-22","duration_sec":741,"views":9093,"likes":270,"comments":8,"url":"https:\/\/www.youtube.com\/watch?v=8Pamk3yfvxQ","duration_min":12.35,"age_days":322,"views_per_day":28.2391304348,"like_rate_pct":2.9693170571,"comments_per_1k":0.8797976465,"year":2026,"franchise":"The Internship 實習大叔","dea":0.0885918391},{"video_id":"nayJn9gqewo","title":"從《宅男行不行》學會「不像課本的英文」| The big bang theory Part.2","publish_date_str":"2026-01-10","duration_sec":860,"views":11964,"likes":295,"comments":17,"url":"https:\/\/www.youtube.com\/watch?v=nayJn9gqewo","duration_min":14.3333333333,"age_days":334,"views_per_day":35.8203592814,"like_rate_pct":2.4657305249,"comments_per_1k":1.420929455,"year":2026,"franchise":"宅男行不行","dea":0.1814561612},{"video_id":"BoDr096Qd9Q","title":"英文課不教，但《破產姐妹》偏偏會出現的英文用法","publish_date_str":"2025-12-30","duration_sec":709,"views":167105,"likes":4605,"comments":86,"url":"https:\/\/www.youtube.com\/watch?v=BoDr096Qd9Q","duration_min":11.8166666667,"age_days":345,"views_per_day":484.3623188406,"like_rate_pct":2.7557523713,"comments_per_1k":0.5146464798,"year":2025,"franchise":"破產姐妹","dea":0.9795003215},{"video_id":"O5T3xf5QdYc","title":"⚠️ 別再死背英文了！用《加菲貓》輕鬆搞懂道地美式英文","publish_date_str":"2025-12-17","duration_sec":853,"views":30167,"likes":418,"comments":16,"url":"https:\/\/www.youtube.com\/watch?v=O5T3xf5QdYc","duration_min":14.2166666667,"age_days":358,"views_per_day":84.2653631285,"like_rate_pct":1.3856200484,"comments_per_1k":0.5303808798,"year":2025,"franchise":"加菲貓","dea":0.1593564577},{"video_id":"d_mie1dTEww","title":"用《花木蘭》學英文：原來他們是這樣說英文的！","publish_date_str":"2025-12-09","duration_sec":732,"views":39942,"likes":626,"comments":27,"url":"https:\/\/www.youtube.com\/watch?v=d_mie1dTEww","duration_min":12.2,"age_days":366,"views_per_day":109.131147541,"like_rate_pct":1.5672725452,"comments_per_1k":0.6759801712,"year":2025,"franchise":"花木蘭","dea":0.2766403962},{"video_id":"PoL-40Q9KAk","title":"看《麻雀變公主》學會母語者最愛用的英文表達","publish_date_str":"2025-11-27","duration_sec":729,"views":37454,"likes":761,"comments":28,"url":"https:\/\/www.youtube.com\/watch?v=PoL-40Q9KAk","duration_min":12.15,"age_days":378,"views_per_day":99.0846560847,"like_rate_pct":2.0318257062,"comments_per_1k":0.7475837027,"year":2025,"franchise":"麻雀變公主","dea":0.2854086676},{"video_id":"orngnfuOq80","title":"英文課沒教，但《Emily in Paris》一直在用的英文","publish_date_str":"2025-11-23","duration_sec":676,"views":14569,"likes":163,"comments":3,"url":"https:\/\/www.youtube.com\/watch?v=orngnfuOq80","duration_min":11.2666666667,"age_days":382,"views_per_day":38.1387434555,"like_rate_pct":1.11881392,"comments_per_1k":0.2059166724,"year":2025,"franchise":"Emily in Paris","dea":0.0493090119},{"video_id":"nD49CWgiVpQ","title":"歐陽萬成 (Jimmy O. Yang) 的脫口秀你聽得懂👂多少？","publish_date_str":"2025-11-04","duration_sec":1189,"views":11073,"likes":237,"comments":26,"url":"https:\/\/www.youtube.com\/watch?v=nD49CWgiVpQ","duration_min":19.8166666667,"age_days":401,"views_per_day":27.6134663342,"like_rate_pct":2.1403413709,"comments_per_1k":2.3480538246,"year":2025,"franchise":"其他／單集","dea":0.2310837606},{"video_id":"1EZreddhpK8","title":"看《Swiped》才發現：原來真實英文是這樣說的","publish_date_str":"2025-10-14","duration_sec":1142,"views":13734,"likes":191,"comments":8,"url":"https:\/\/www.youtube.com\/watch?v=1EZreddhpK8","duration_min":19.0333333333,"age_days":422,"views_per_day":32.5450236967,"like_rate_pct":1.3907091889,"comments_per_1k":0.5824959953,"year":2025,"franchise":"Swiped","dea":0.067577707},{"video_id":"0j8jWSNJfU4","title":"《The Big Bang Theory》裡的冷門英文｜學生常常卡在這裡","publish_date_str":"2025-10-01","duration_sec":1571,"views":14141,"likes":222,"comments":30,"url":"https:\/\/www.youtube.com\/watch?v=0j8jWSNJfU4","duration_min":26.1833333333,"age_days":435,"views_per_day":32.508045977,"like_rate_pct":1.5699031186,"comments_per_1k":2.1214907008,"year":2025,"franchise":"The Big Bang Theory","dea":0.2456739796},{"video_id":"vWc25-csjMU","title":"原來迪士尼電影 Tangled 藏了這麼多英文密碼","publish_date_str":"2025-09-15","duration_sec":1889,"views":33517,"likes":516,"comments":28,"url":"https:\/\/www.youtube.com\/watch?v=vWc25-csjMU","duration_min":31.4833333333,"age_days":451,"views_per_day":74.3170731707,"like_rate_pct":1.5395172599,"comments_per_1k":0.8353969627,"year":2025,"franchise":"Tangled","dea":0.2210641722},{"video_id":"z-UjqIpudLM","title":"跟著《穿Prada的惡魔》學超強英文口說技巧","publish_date_str":"2025-08-29","duration_sec":1927,"views":64407,"likes":1253,"comments":40,"url":"https:\/\/www.youtube.com\/watch?v=z-UjqIpudLM","duration_min":32.1166666667,"age_days":468,"views_per_day":137.6217948718,"like_rate_pct":1.945440713,"comments_per_1k":0.6210505069,"year":2025,"franchise":"穿Prada的惡魔","dea":0.3043507708},{"video_id":"EijkUlcbPzI","title":"看電影《Mamma Mia》學英文口說詳細教學","publish_date_str":"2025-08-13","duration_sec":1701,"views":18465,"likes":350,"comments":10,"url":"https:\/\/www.youtube.com\/watch?v=EijkUlcbPzI","duration_min":28.35,"age_days":484,"views_per_day":38.1508264463,"like_rate_pct":1.8954779312,"comments_per_1k":0.5415651232,"year":2025,"franchise":"Mamma Mia","dea":0.0736061007},{"video_id":"y8l3vitIthk","title":"看美劇學點餐英文 🥘 How to order food at a restaurant in English：從進餐廳到結帳離開都會說！","publish_date_str":"2025-08-01","duration_sec":559,"views":8231,"likes":212,"comments":11,"url":"https:\/\/www.youtube.com\/watch?v=y8l3vitIthk","duration_min":9.3166666667,"age_days":496,"views_per_day":16.5947580645,"like_rate_pct":2.5756287207,"comments_per_1k":1.3364111287,"year":2025,"franchise":"其他／單集","dea":0.1235239973},{"video_id":"HCo2VRs3pQw","title":"《Prison Break 越狱》經典片段：這些英文對白太實用了","publish_date_str":"2025-07-22","duration_sec":768,"views":16921,"likes":288,"comments":15,"url":"https:\/\/www.youtube.com\/watch?v=HCo2VRs3pQw","duration_min":12.8,"age_days":506,"views_per_day":33.4407114625,"like_rate_pct":1.702027067,"comments_per_1k":0.8864724307,"year":2025,"franchise":"Prison Break 越狱","dea":0.13564727},{"video_id":"xGwpra0j3vA","title":"《Kung Fu Panda 功夫熊貓4》教會我的英文金句 💥","publish_date_str":"2025-07-09","duration_sec":880,"views":14924,"likes":212,"comments":7,"url":"https:\/\/www.youtube.com\/watch?v=xGwpra0j3vA","duration_min":14.6666666667,"age_days":519,"views_per_day":28.7552986513,"like_rate_pct":1.4205306888,"comments_per_1k":0.469043152,"year":2025,"franchise":"Kung Fu Panda 功夫熊貓4","dea":0.0570819911},{"video_id":"ZUTEwqk3zPA","title":"看美劇學英文📺零基礎也能輕鬆上手🙋‍♀️破解Seinfeld英文對白！原來美劇這樣學最有效！","publish_date_str":"2025-06-11","duration_sec":864,"views":7432,"likes":140,"comments":11,"url":"https:\/\/www.youtube.com\/watch?v=ZUTEwqk3zPA","duration_min":14.4,"age_days":547,"views_per_day":13.5868372943,"like_rate_pct":1.8837459634,"comments_per_1k":1.4800861141,"year":2025,"franchise":"其他／單集","dea":0.0894953218},{"video_id":"iW0IiCirllc","title":"看電影學英文🎞Ted （熊麻吉）電影台詞讓你笑著學英文 😊","publish_date_str":"2025-06-04","duration_sec":707,"views":23117,"likes":352,"comments":11,"url":"https:\/\/www.youtube.com\/watch?v=iW0IiCirllc","duration_min":11.7833333333,"age_days":554,"views_per_day":41.7274368231,"like_rate_pct":1.5226889302,"comments_per_1k":0.4758402907,"year":2025,"franchise":"其他／單集","dea":0.1021243519},{"video_id":"tAZDst_t7eE","title":"《The Internship》裡的冷門英文｜職場學生最容易忽略的地方","publish_date_str":"2025-05-21","duration_sec":1175,"views":16941,"likes":251,"comments":20,"url":"https:\/\/www.youtube.com\/watch?v=tAZDst_t7eE","duration_min":19.5833333333,"age_days":568,"views_per_day":29.8257042254,"like_rate_pct":1.4816126557,"comments_per_1k":1.1805678531,"year":2025,"franchise":"The Internship","dea":0.1287345884},{"video_id":"KTvpZIvQ-gI","title":"看影片學英文 Netflix 美食節目提升英文聽力｜Chef's Table 《主廚的餐桌》","publish_date_str":"2025-05-07","duration_sec":927,"views":12870,"likes":250,"comments":18,"url":"https:\/\/www.youtube.com\/watch?v=KTvpZIvQ-gI","duration_min":15.45,"age_days":582,"views_per_day":22.1134020619,"like_rate_pct":1.9425019425,"comments_per_1k":1.3986013986,"year":2025,"franchise":"主廚的餐桌","dea":0.1368341277},{"video_id":"dmU9kGBiYfk","title":"跟著少年謝爾頓 (Young Sheldon) 學習最強英文句型 - Part.2","publish_date_str":"2025-04-23","duration_sec":1068,"views":19020,"likes":349,"comments":22,"url":"https:\/\/www.youtube.com\/watch?v=dmU9kGBiYfk","duration_min":17.8,"age_days":596,"views_per_day":31.9127516779,"like_rate_pct":1.8349106204,"comments_per_1k":1.1566771819,"year":2025,"franchise":"少年謝爾頓","dea":0.1501120654},{"video_id":"kCgNxKxt2NY","title":"一句台詞，美到想反覆聽十遍｜《Meet Joe Black》英文精聽","publish_date_str":"2025-03-05","duration_sec":842,"views":21792,"likes":374,"comments":17,"url":"https:\/\/www.youtube.com\/watch?v=kCgNxKxt2NY","duration_min":14.0333333333,"age_days":645,"views_per_day":33.7860465116,"like_rate_pct":1.716226138,"comments_per_1k":0.78010279,"year":2025,"franchise":"Meet Joe Black","dea":0.133555757},{"video_id":"iupMN_fr0ZM","title":"《Purple Hearts》教你說地道美式英文-超實用美式英文片語大公開","publish_date_str":"2025-02-19","duration_sec":831,"views":28755,"likes":392,"comments":12,"url":"https:\/\/www.youtube.com\/watch?v=iupMN_fr0ZM","duration_min":13.85,"age_days":659,"views_per_day":43.6342943854,"like_rate_pct":1.3632411754,"comments_per_1k":0.4173187272,"year":2025,"franchise":"Purple Hearts","dea":0.094392556},{"video_id":"GF7BoXxKF3w","title":"聽不懂電影英文？《Don’t Look Up》台詞慢下來講給你聽","publish_date_str":"2025-01-16","duration_sec":708,"views":20133,"likes":306,"comments":12,"url":"https:\/\/www.youtube.com\/watch?v=GF7BoXxKF3w","duration_min":11.8,"age_days":693,"views_per_day":29.0519480519,"like_rate_pct":1.5198927135,"comments_per_1k":0.5960363582,"year":2025,"franchise":"Don’t Look Up","dea":0.1024476857},{"video_id":"RpRQ9RUA2rg","title":"《He’s Just Not That Into You》最清醒的一段話","publish_date_str":"2025-01-01","duration_sec":951,"views":25155,"likes":412,"comments":27,"url":"https:\/\/www.youtube.com\/watch?v=RpRQ9RUA2rg","duration_min":15.85,"age_days":708,"views_per_day":35.5296610169,"like_rate_pct":1.6378453588,"comments_per_1k":1.0733452594,"year":2025,"franchise":"He’s Just Not That Into You","dea":0.1896187939},{"video_id":"TMW3dwCstZo","title":"從《The Morning Show》學高級職場英文表達","publish_date_str":"2024-12-21","duration_sec":1021,"views":17857,"likes":361,"comments":18,"url":"https:\/\/www.youtube.com\/watch?v=TMW3dwCstZo","duration_min":17.0166666667,"age_days":719,"views_per_day":24.8358831711,"like_rate_pct":2.0216161729,"comments_per_1k":1.0080080641,"year":2024,"franchise":"The Morning Show","dea":0.1199082233},{"video_id":"Y8jZayl4d3E","title":"原來Tom and Jerry也能學英文 😂 而且超實用","publish_date_str":"2024-12-06","duration_sec":1187,"views":39895,"likes":528,"comments":11,"url":"https:\/\/www.youtube.com\/watch?v=Y8jZayl4d3E","duration_min":19.7833333333,"age_days":734,"views_per_day":54.3528610354,"like_rate_pct":1.3234741196,"comments_per_1k":0.2757237749,"year":2024,"franchise":"其他／單集","dea":0.0748445189},{"video_id":"gmLPhpBAWKg","title":"跟Red Notice裡的巨石強森學最地道英文","publish_date_str":"2024-10-30","duration_sec":1019,"views":22223,"likes":281,"comments":8,"url":"https:\/\/www.youtube.com\/watch?v=gmLPhpBAWKg","duration_min":16.9833333333,"age_days":771,"views_per_day":28.8236057069,"like_rate_pct":1.264455744,"comments_per_1k":0.3599874004,"year":2024,"franchise":"其他／單集","dea":0.0521504503},{"video_id":"PTLJ3PX9EWc","title":"挑戰用一部冷門電影學英文😂｜Otherhood裡的真實口語太生活了","publish_date_str":"2024-10-16","duration_sec":905,"views":14998,"likes":273,"comments":17,"url":"https:\/\/www.youtube.com\/watch?v=PTLJ3PX9EWc","duration_min":15.0833333333,"age_days":785,"views_per_day":19.1057324841,"like_rate_pct":1.820242699,"comments_per_1k":1.1334844646,"year":2024,"franchise":"其他／單集","dea":0.1189113616},{"video_id":"OXwkNOL82mU","title":"跟Taylor Swift一起學英文：她如何用英文面對低谷","publish_date_str":"2024-09-19","duration_sec":1028,"views":16871,"likes":302,"comments":12,"url":"https:\/\/www.youtube.com\/watch?v=OXwkNOL82mU","duration_min":17.1333333333,"age_days":812,"views_per_day":20.7770935961,"like_rate_pct":1.7900539387,"comments_per_1k":0.7112797107,"year":2024,"franchise":"其他／單集","dea":0.0764087864},{"video_id":"qaIF_Vq6YZA","title":"跟Emily in Paris的艾蜜莉學超實用美式英文😏","publish_date_str":"2024-08-21","duration_sec":1503,"views":93630,"likes":1770,"comments":47,"url":"https:\/\/www.youtube.com\/watch?v=qaIF_Vq6YZA","duration_min":25.05,"age_days":841,"views_per_day":111.3317479191,"like_rate_pct":1.8904197373,"comments_per_1k":0.5019758624,"year":2024,"franchise":"Emily in Paris","dea":0.227711964},{"video_id":"3D67n0pD1B8","title":"Owning Manhattan教你地道美式英文對話","publish_date_str":"2024-08-06","duration_sec":1060,"views":24886,"likes":411,"comments":31,"url":"https:\/\/www.youtube.com\/watch?v=3D67n0pD1B8","duration_min":17.6666666667,"age_days":856,"views_per_day":29.0724299065,"like_rate_pct":1.6515309813,"comments_per_1k":1.2456803022,"year":2024,"franchise":"其他／單集","dea":0.1899575807},{"video_id":"W0m-0RC81Fc","title":"跟Barbie學英文😏原來英文可以這樣說","publish_date_str":"2024-07-23","duration_sec":951,"views":20613,"likes":344,"comments":25,"url":"https:\/\/www.youtube.com\/watch?v=W0m-0RC81Fc","duration_min":15.85,"age_days":870,"views_per_day":23.6931034483,"like_rate_pct":1.668849755,"comments_per_1k":1.2128268568,"year":2024,"franchise":"其他／單集","dea":0.1631271812},{"video_id":"NVgvjcdTz90","title":"英國腔讓你頭痛？連英國人都搞錯的英文","publish_date_str":"2024-07-10","duration_sec":1144,"views":13184,"likes":276,"comments":23,"url":"https:\/\/www.youtube.com\/watch?v=NVgvjcdTz90","duration_min":19.0666666667,"age_days":883,"views_per_day":14.9309173273,"like_rate_pct":2.0934466019,"comments_per_1k":1.744538835,"year":2024,"franchise":"其他／單集","dea":0.1326501749},{"video_id":"QFwwfTaNAes","title":"這才是超有錢的亞洲人！英文這樣學🙋‍♀️口說聽力瞬間暴漲200%","publish_date_str":"2024-06-26","duration_sec":1538,"views":69226,"likes":1223,"comments":50,"url":"https:\/\/www.youtube.com\/watch?v=QFwwfTaNAes","duration_min":25.6333333333,"age_days":897,"views_per_day":77.1750278707,"like_rate_pct":1.76667726,"comments_per_1k":0.7222719787,"year":2024,"franchise":"其他／單集","dea":0.2340281011},{"video_id":"w6D1vHFb2LI","title":"跟《藍精靈》學實用英文 | 輕鬆掌握真實情境的日常對話","publish_date_str":"2024-06-12","duration_sec":911,"views":33998,"likes":619,"comments":29,"url":"https:\/\/www.youtube.com\/watch?v=w6D1vHFb2LI","duration_min":15.1833333333,"age_days":911,"views_per_day":37.3194291987,"like_rate_pct":1.820695335,"comments_per_1k":0.8529913524,"year":2024,"franchise":"藍精靈","dea":0.1907744154},{"video_id":"gvszhc5mCu0","title":"這部劇是一代人的情懷《慾望城市 Sex and the City》No.1","publish_date_str":"2024-05-29","duration_sec":1394,"views":63841,"likes":1084,"comments":45,"url":"https:\/\/www.youtube.com\/watch?v=gvszhc5mCu0","duration_min":23.2333333333,"age_days":925,"views_per_day":69.0172972973,"like_rate_pct":1.6979683902,"comments_per_1k":0.7048761768,"year":2024,"franchise":"慾望城市 Sex and the City","dea":0.2237073948},{"video_id":"AdKIc_CZv3I","title":"看影片love wedding repeat學英文🔥從菜鳥到高手的蛻變","publish_date_str":"2024-05-15","duration_sec":1415,"views":43693,"likes":708,"comments":35,"url":"https:\/\/www.youtube.com\/watch?v=AdKIc_CZv3I","duration_min":23.5833333333,"age_days":939,"views_per_day":46.5314164004,"like_rate_pct":1.6203968599,"comments_per_1k":0.8010436454,"year":2024,"franchise":"其他／單集","dea":0.1714087129},{"video_id":"sEV4FW4df7Q","title":"跟著湯姆漢克斯學英文 | 聽力暴漲100% | 就要這樣學英文","publish_date_str":"2024-05-09","duration_sec":1231,"views":32165,"likes":567,"comments":23,"url":"https:\/\/www.youtube.com\/watch?v=sEV4FW4df7Q","duration_min":20.5166666667,"age_days":945,"views_per_day":34.037037037,"like_rate_pct":1.7627856366,"comments_per_1k":0.7150629566,"year":2024,"franchise":"其他／單集","dea":0.1235038897},{"video_id":"rg5_uECAhyI","title":"跟Taylor Swift學英文：就要這樣學英文，堅持一個月✊ 你也可以不看字幕聽懂英文👂","publish_date_str":"2024-04-24","duration_sec":1003,"views":78326,"likes":1628,"comments":32,"url":"https:\/\/www.youtube.com\/watch?v=rg5_uECAhyI","duration_min":16.7166666667,"age_days":960,"views_per_day":81.5895833333,"like_rate_pct":2.0784924546,"comments_per_1k":0.4085488854,"year":2024,"franchise":"其他／單集","dea":0.2366445842},{"video_id":"3rkdSCtn3SM","title":"跟Anne Hathaway學英文: 輕鬆掌握真實情境的日常對話","publish_date_str":"2024-04-17","duration_sec":1274,"views":60874,"likes":1259,"comments":39,"url":"https:\/\/www.youtube.com\/watch?v=3rkdSCtn3SM","duration_min":21.2333333333,"age_days":967,"views_per_day":62.9513960703,"like_rate_pct":2.0682064592,"comments_per_1k":0.6406676085,"year":2024,"franchise":"其他／單集","dea":0.2031294499},{"video_id":"iJcvASnTIck","title":"看電影學英文《婚姻故事 Marriage Story》｜情感對話＋溝通英文逐句解析","publish_date_str":"2024-01-31","duration_sec":1452,"views":72747,"likes":1170,"comments":52,"url":"https:\/\/www.youtube.com\/watch?v=iJcvASnTIck","duration_min":24.2,"age_days":1044,"views_per_day":69.6810344828,"like_rate_pct":1.6083137449,"comments_per_1k":0.7148061088,"year":2024,"franchise":"婚姻故事 Marriage Story","dea":0.2419456323},{"video_id":"dwUBf9iEcq4","title":"用《蜘蛛人：返校日》學英文｜青春對話＋學校生活英文逐句解析","publish_date_str":"2024-01-17","duration_sec":1852,"views":39810,"likes":758,"comments":36,"url":"https:\/\/www.youtube.com\/watch?v=dwUBf9iEcq4","duration_min":30.8666666667,"age_days":1058,"views_per_day":37.6275992439,"like_rate_pct":1.90404421,"comments_per_1k":0.9042954032,"year":2024,"franchise":"蜘蛛人：返校日","dea":0.1407435855},{"video_id":"nJV9HufXU80","title":"《美國隊長：內戰》英文學習｜超實用動作電影台詞逐句解析＋聽力訓練","publish_date_str":"2024-01-12","duration_sec":1846,"views":38479,"likes":696,"comments":36,"url":"https:\/\/www.youtube.com\/watch?v=nJV9HufXU80","duration_min":30.7666666667,"age_days":1063,"views_per_day":36.198494826,"like_rate_pct":1.8087788144,"comments_per_1k":0.9355752488,"year":2024,"franchise":"美國隊長：內戰","dea":0.1408887338},{"video_id":"1uMZNTtL500","title":"看《格林奇 The Grinch》學英文｜聖誕節必學單字＋搞怪台詞逐句解析","publish_date_str":"2023-12-23","duration_sec":2487,"views":86068,"likes":1334,"comments":48,"url":"https:\/\/www.youtube.com\/watch?v=1uMZNTtL500","duration_min":41.45,"age_days":1083,"views_per_day":79.4718374885,"like_rate_pct":1.5499372589,"comments_per_1k":0.5576985639,"year":2023,"franchise":"格林奇 The Grinch","dea":0.1580425332},{"video_id":"LhE3nG97OWo","title":"看《史密斯夫婦 Mr. & Mrs. Smith》學英文｜情侶鬥嘴＋動作英文句型解析","publish_date_str":"2023-12-15","duration_sec":2558,"views":322884,"likes":5053,"comments":129,"url":"https:\/\/www.youtube.com\/watch?v=LhE3nG97OWo","duration_min":42.6333333333,"age_days":1091,"views_per_day":295.9523373052,"like_rate_pct":1.5649583132,"comments_per_1k":0.3995242874,"year":2023,"franchise":"史密斯夫婦 Mr. & Mrs. Smith","dea":0.421609349},{"video_id":"wQzagHCcax8","title":"看電影學英文《功夫熊貓 Kung Fu Panda》｜動畫台詞逐句解析＋實用口語表達","publish_date_str":"2023-12-08","duration_sec":3152,"views":106593,"likes":1517,"comments":57,"url":"https:\/\/www.youtube.com\/watch?v=wQzagHCcax8","duration_min":52.5333333333,"age_days":1098,"views_per_day":97.0792349727,"like_rate_pct":1.423170377,"comments_per_1k":0.5347443078,"year":2023,"franchise":"功夫熊貓 Kung Fu Panda","dea":0.1850308433},{"video_id":"jEaEuHFtT4s","title":"看《壞蛋聯盟 The Bad Guys》學英文｜幽默台詞＋角色口語表達逐句解析","publish_date_str":"2023-11-22","duration_sec":1869,"views":146505,"likes":2443,"comments":90,"url":"https:\/\/www.youtube.com\/watch?v=jEaEuHFtT4s","duration_min":31.15,"age_days":1114,"views_per_day":131.512567325,"like_rate_pct":1.6675198799,"comments_per_1k":0.6143135047,"year":2023,"franchise":"壞蛋聯盟 The Bad Guys","dea":0.3445156639},{"video_id":"DSb6Cfjl0lE","title":"從零到流利，越學越會說 | 堅持一個月✊你也可以不看字幕看懂美劇 Part 2","publish_date_str":"2023-11-08","duration_sec":1485,"views":50023,"likes":806,"comments":41,"url":"https:\/\/www.youtube.com\/watch?v=DSb6Cfjl0lE","duration_min":24.75,"age_days":1128,"views_per_day":44.3466312057,"like_rate_pct":1.6112588209,"comments_per_1k":0.8196229734,"year":2023,"franchise":"其他／單集","dea":0.183157673},{"video_id":"YbMxZRNKRis","title":"輕鬆學英文零負擔｜生活英文對話 | 堅持一個月✊你也可以不看字幕看懂美劇 結婚大作戰Part 1","publish_date_str":"2023-11-01","duration_sec":1966,"views":85065,"likes":1371,"comments":60,"url":"https:\/\/www.youtube.com\/watch?v=YbMxZRNKRis","duration_min":32.7666666667,"age_days":1135,"views_per_day":74.9471365639,"like_rate_pct":1.6117086934,"comments_per_1k":0.705342973,"year":2023,"franchise":"其他／單集","dea":0.22032462},{"video_id":"Cr8Zdri-jbo","title":"看電影學英文：The Lion King - 獅子王中最觸動人心的英文對話 #thelionking  #learnenglishwithmovies","publish_date_str":"2023-09-13","duration_sec":2531,"views":1050833,"likes":16760,"comments":332,"url":"https:\/\/www.youtube.com\/watch?v=Cr8Zdri-jbo","duration_min":42.1833333333,"age_days":1184,"views_per_day":887.5278716216,"like_rate_pct":1.5949251689,"comments_per_1k":0.3159398306,"year":2023,"franchise":"獅子王","dea":1.0},{"video_id":"MwLZejCHHQY","title":"Sheldon 這句話太毒舌！但英文太道了 😂 | 看美劇學英文-少年謝爾頓-No.1","publish_date_str":"2023-09-08","duration_sec":1706,"views":615230,"likes":10174,"comments":244,"url":"https:\/\/www.youtube.com\/watch?v=MwLZejCHHQY","duration_min":28.4333333333,"age_days":1189,"views_per_day":517.4348191758,"like_rate_pct":1.6536904897,"comments_per_1k":0.3965996457,"year":2023,"franchise":"少年謝爾頓","dea":0.9760080643},{"video_id":"rcu18GMf09k","title":"看電影學英文：撐一個月，英語聽力突飛猛進-Intern 高年級實習生-Part 1","publish_date_str":"2023-07-26","duration_sec":597,"views":120359,"likes":2237,"comments":48,"url":"https:\/\/www.youtube.com\/watch?v=rcu18GMf09k","duration_min":9.95,"age_days":1233,"views_per_day":97.6147607461,"like_rate_pct":1.858606336,"comments_per_1k":0.3988069027,"year":2023,"franchise":"高年級實習生","dea":0.5067807785},{"video_id":"Hs9m_0HP2l4","title":"就要這樣學英文 | 迷失在“Titanic 泰坦尼克號‘的迷幻世界 Part 2","publish_date_str":"2023-07-19","duration_sec":556,"views":11172,"likes":367,"comments":11,"url":"https:\/\/www.youtube.com\/watch?v=Hs9m_0HP2l4","duration_min":9.2666666667,"age_days":1240,"views_per_day":9.0096774194,"like_rate_pct":3.2849982098,"comments_per_1k":0.9846043681,"year":2023,"franchise":"其他／單集","dea":0.0892729228},{"video_id":"LwINFdeyAxc","title":"唯美浪漫愛情電影❤️就要這樣學英文，撐一個月，英語聽力突飛猛進-我就要你好好的-Part 1","publish_date_str":"2023-07-12","duration_sec":706,"views":36844,"likes":599,"comments":25,"url":"https:\/\/www.youtube.com\/watch?v=LwINFdeyAxc","duration_min":11.7666666667,"age_days":1247,"views_per_day":29.5461106656,"like_rate_pct":1.6257735316,"comments_per_1k":0.6785365324,"year":2023,"franchise":"其他／單集","dea":0.1622485913},{"video_id":"Hy5WycaS42o","title":"全網最詳細英文學習：Titanic 泰坦尼克號 - No.1| 撐一個月，英語聽力突飛猛進","publish_date_str":"2023-07-05","duration_sec":509,"views":25140,"likes":655,"comments":19,"url":"https:\/\/www.youtube.com\/watch?v=Hy5WycaS42o","duration_min":8.4833333333,"age_days":1254,"views_per_day":20.04784689,"like_rate_pct":2.6054097056,"comments_per_1k":0.7557677009,"year":2023,"franchise":"其他／單集","dea":0.1740411719},{"video_id":"t5CN-NJHc5Y","title":"學會摩登家庭的美語，說話像個地道美國人 No.15","publish_date_str":"2023-06-28","duration_sec":600,"views":16493,"likes":285,"comments":14,"url":"https:\/\/www.youtube.com\/watch?v=t5CN-NJHc5Y","duration_min":10.0,"age_days":1261,"views_per_day":13.0793021412,"like_rate_pct":1.7280058207,"comments_per_1k":0.8488449645,"year":2023,"franchise":"摩登家庭","dea":0.098024055},{"video_id":"LJzr3T7Bpt4","title":"這些摩登家庭金句讓你英文更道地 No.14","publish_date_str":"2023-06-27","duration_sec":578,"views":18779,"likes":319,"comments":13,"url":"https:\/\/www.youtube.com\/watch?v=LJzr3T7Bpt4","duration_min":9.6333333333,"age_days":1262,"views_per_day":14.8803486529,"like_rate_pct":1.6987060014,"comments_per_1k":0.6922626338,"year":2023,"franchise":"摩登家庭","dea":0.0944868548},{"video_id":"gvNkQFwGFnA","title":"看美劇學英文：摩登家庭告訴你美國人怎麼說才對 No.13","publish_date_str":"2023-06-26","duration_sec":656,"views":16615,"likes":250,"comments":6,"url":"https:\/\/www.youtube.com\/watch?v=gvNkQFwGFnA","duration_min":10.9333333333,"age_days":1263,"views_per_day":13.1551860649,"like_rate_pct":1.5046644598,"comments_per_1k":0.3611194704,"year":2023,"franchise":"摩登家庭","dea":0.0520059572},{"video_id":"YgZQQhZ67fQ","title":"看摩登家庭學英文，零基礎也能輕鬆上手 No.12","publish_date_str":"2023-06-25","duration_sec":509,"views":18672,"likes":316,"comments":16,"url":"https:\/\/www.youtube.com\/watch?v=YgZQQhZ67fQ","duration_min":8.4833333333,"age_days":1264,"views_per_day":14.7721518987,"like_rate_pct":1.6923736075,"comments_per_1k":0.8568980291,"year":2023,"franchise":"摩登家庭","dea":0.132055982},{"video_id":"r7gQRahryPM","title":"美語口說突破！摩登家庭超實用生活英文  No.11","publish_date_str":"2023-06-24","duration_sec":666,"views":21602,"likes":356,"comments":20,"url":"https:\/\/www.youtube.com\/watch?v=r7gQRahryPM","duration_min":11.1,"age_days":1265,"views_per_day":17.0766798419,"like_rate_pct":1.647995556,"comments_per_1k":0.9258402,"year":2023,"franchise":"摩登家庭","dea":0.1321881377},{"video_id":"OV18__xUnjQ","title":"《摩登家庭》告訴你美國人怎麼說英文 No.10","publish_date_str":"2023-06-23","duration_sec":647,"views":18327,"likes":334,"comments":20,"url":"https:\/\/www.youtube.com\/watch?v=OV18__xUnjQ","duration_min":10.7833333333,"age_days":1266,"views_per_day":14.4763033175,"like_rate_pct":1.8224477547,"comments_per_1k":1.0912860806,"year":2023,"franchise":"摩登家庭","dea":0.1338058356},{"video_id":"UZTubkMrCF4","title":"看摩登家庭學英文口說：輕鬆掌握日常對話","publish_date_str":"2023-06-22","duration_sec":793,"views":23996,"likes":426,"comments":19,"url":"https:\/\/www.youtube.com\/watch?v=UZTubkMrCF4","duration_min":13.2166666667,"age_days":1267,"views_per_day":18.9392265193,"like_rate_pct":1.7752958826,"comments_per_1k":0.7917986331,"year":2023,"franchise":"摩登家庭","dea":0.1157769983},{"video_id":"IZEGC4ilc4Y","title":"美劇學英文超有效！《摩登家庭》教你最自然的美語 No.8","publish_date_str":"2023-06-21","duration_sec":557,"views":15188,"likes":245,"comments":14,"url":"https:\/\/www.youtube.com\/watch?v=IZEGC4ilc4Y","duration_min":9.2833333333,"age_days":1268,"views_per_day":11.9779179811,"like_rate_pct":1.6131156176,"comments_per_1k":0.9217803529,"year":2023,"franchise":"摩登家庭","dea":0.1055914416},{"video_id":"PpzbQUDuKgU","title":"摩登家庭教你道地美式英文｜超實用會話片段  No.7","publish_date_str":"2023-06-20","duration_sec":515,"views":17778,"likes":267,"comments":14,"url":"https:\/\/www.youtube.com\/watch?v=PpzbQUDuKgU","duration_min":8.5833333333,"age_days":1269,"views_per_day":14.0094562648,"like_rate_pct":1.5018562268,"comments_per_1k":0.7874901564,"year":2023,"franchise":"摩登家庭","dea":0.1142027825},{"video_id":"HfpdRwSSrqE","title":"摩登家庭超實用美語教學：生活會話篇 No.6","publish_date_str":"2023-06-19","duration_sec":509,"views":20653,"likes":341,"comments":15,"url":"https:\/\/www.youtube.com\/watch?v=HfpdRwSSrqE","duration_min":8.4833333333,"age_days":1270,"views_per_day":16.2622047244,"like_rate_pct":1.6510918511,"comments_per_1k":0.726286738,"year":2023,"franchise":"摩登家庭","dea":0.1238024831},{"video_id":"TqtelFQW0cw","title":"《摩登家庭》必學口語：老外都這樣說 No.5","publish_date_str":"2023-06-18","duration_sec":501,"views":45365,"likes":781,"comments":27,"url":"https:\/\/www.youtube.com\/watch?v=TqtelFQW0cw","duration_min":8.35,"age_days":1271,"views_per_day":35.692368214,"like_rate_pct":1.7215915353,"comments_per_1k":0.5951724898,"year":2023,"franchise":"摩登家庭","dea":0.2264028644},{"video_id":"at3uJ8yaHGc","title":"看美劇學英文：跟摩登家庭學道地美式英文會話 No.4","publish_date_str":"2023-06-17","duration_sec":486,"views":21321,"likes":315,"comments":11,"url":"https:\/\/www.youtube.com\/watch?v=at3uJ8yaHGc","duration_min":8.1,"age_days":1272,"views_per_day":16.7617924528,"like_rate_pct":1.4774166315,"comments_per_1k":0.5159232681,"year":2023,"franchise":"摩登家庭","dea":0.0950850622},{"video_id":"MEGteMWnDcs","title":"跟著摩登家庭學英文 新手也能說得溜 No.3","publish_date_str":"2023-06-16","duration_sec":516,"views":24817,"likes":332,"comments":8,"url":"https:\/\/www.youtube.com\/watch?v=MEGteMWnDcs","duration_min":8.6,"age_days":1273,"views_per_day":19.4948939513,"like_rate_pct":1.3377926421,"comments_per_1k":0.3223596728,"year":2023,"franchise":"摩登家庭","dea":0.0870195561},{"video_id":"UqiE4oCqLo4","title":"學英文不用背單字！看《摩登家庭》輕鬆提升口說 No.2","publish_date_str":"2023-06-15","duration_sec":541,"views":41447,"likes":560,"comments":14,"url":"https:\/\/www.youtube.com\/watch?v=UqiE4oCqLo4","duration_min":9.0166666667,"age_days":1274,"views_per_day":32.532967033,"like_rate_pct":1.3511231211,"comments_per_1k":0.3377807803,"year":2023,"franchise":"摩登家庭","dea":0.1399971657},{"video_id":"4cXVpKau95M","title":"零基礎美劇學英文：摩登家庭教你地道美式英文✨No.1#modernfamily #learnenglishwithmovies","publish_date_str":"2023-06-14","duration_sec":473,"views":140247,"likes":1576,"comments":43,"url":"https:\/\/www.youtube.com\/watch?v=4cXVpKau95M","duration_min":7.8833333333,"age_days":1275,"views_per_day":109.9976470588,"like_rate_pct":1.1237317019,"comments_per_1k":0.3066019237,"year":2023,"franchise":"摩登家庭","dea":0.4506335829},{"video_id":"0DioKiW5w7w","title":"看美劇學英文 透過 Friends 經典台詞，輕鬆學習實用英文！ Friends 老友记\/六人行 - No.15","publish_date_str":"2023-06-04","duration_sec":608,"views":28468,"likes":399,"comments":19,"url":"https:\/\/www.youtube.com\/watch?v=0DioKiW5w7w","duration_min":10.1333333333,"age_days":1285,"views_per_day":22.1540856031,"like_rate_pct":1.4015736968,"comments_per_1k":0.6674160461,"year":2023,"franchise":"Friends","dea":0.1312822165},{"video_id":"P1YzPJWTLAE","title":"看美劇學英文 Friends 老友记\/六人行 - No.14 | 就要這樣學英文，堅持一個月✊你就可以不看字幕看懂美劇","publish_date_str":"2023-06-03","duration_sec":502,"views":23181,"likes":320,"comments":5,"url":"https:\/\/www.youtube.com\/watch?v=P1YzPJWTLAE","duration_min":8.3666666667,"age_days":1286,"views_per_day":18.0256609642,"like_rate_pct":1.3804408783,"comments_per_1k":0.2156938872,"year":2023,"franchise":"Friends","dea":0.086213394},{"video_id":"vC8MVYexwDc","title":"看美劇學英文  Friends 老友记 - No.13 | 出門在外天天都會用到的短句，堅持一個月✊你就可以不看字幕看懂美劇","publish_date_str":"2023-06-02","duration_sec":467,"views":24355,"likes":329,"comments":9,"url":"https:\/\/www.youtube.com\/watch?v=vC8MVYexwDc","duration_min":7.7833333333,"age_days":1287,"views_per_day":18.9238539239,"like_rate_pct":1.3508519811,"comments_per_1k":0.3695339766,"year":2023,"franchise":"Friends","dea":0.0952812616},{"video_id":"PeaqbZmDtd0","title":"看美劇學英文 Friends 六人行 - No.12 | 課本學不到的英文，堅持一個月，你也可以不看字幕看懂美劇","publish_date_str":"2023-06-01","duration_sec":354,"views":22624,"likes":315,"comments":10,"url":"https:\/\/www.youtube.com\/watch?v=PeaqbZmDtd0","duration_min":5.9,"age_days":1288,"views_per_day":17.5652173913,"like_rate_pct":1.3923267327,"comments_per_1k":0.4420084866,"year":2023,"franchise":"Friends","dea":0.1203471398},{"video_id":"UQGF4X2heBU","title":"看美劇學英文 Friends 老友记 -  No.11 | 用美劇來學英文的正確方式，堅持一個月，你也可以不看字幕看懂美劇","publish_date_str":"2023-05-31","duration_sec":547,"views":27306,"likes":357,"comments":18,"url":"https:\/\/www.youtube.com\/watch?v=UQGF4X2heBU","duration_min":9.1166666667,"age_days":1289,"views_per_day":21.18386346,"like_rate_pct":1.3074049659,"comments_per_1k":0.6591957811,"year":2023,"franchise":"Friends","dea":0.138242334},{"video_id":"JpGSrZwXE4s","title":"看美劇學英文 突破聽力和口說瓶頸，說一口道地好英文 Friends 六人行 - No.10","publish_date_str":"2023-05-30","duration_sec":525,"views":31048,"likes":380,"comments":19,"url":"https:\/\/www.youtube.com\/watch?v=JpGSrZwXE4s","duration_min":8.75,"age_days":1290,"views_per_day":24.0682170543,"like_rate_pct":1.2239113631,"comments_per_1k":0.6119556815,"year":2023,"franchise":"Friends","dea":0.1520373098},{"video_id":"adI-UsacuYE","title":"六人行美劇：讓英語對話變得超自然 Friends 六人行 - No.9","publish_date_str":"2023-05-29","duration_sec":482,"views":32261,"likes":424,"comments":18,"url":"https:\/\/www.youtube.com\/watch?v=adI-UsacuYE","duration_min":8.0333333333,"age_days":1291,"views_per_day":24.9891556933,"like_rate_pct":1.3142804005,"comments_per_1k":0.5579492266,"year":2023,"franchise":"Friends","dea":0.1568849724},{"video_id":"C9TGHG5MNdo","title":"六人行英文會話：最實用生活口語大公開 Friends 六人行 - No.8","publish_date_str":"2023-05-28","duration_sec":415,"views":36588,"likes":397,"comments":13,"url":"https:\/\/www.youtube.com\/watch?v=C9TGHG5MNdo","duration_min":6.9166666667,"age_days":1292,"views_per_day":28.3188854489,"like_rate_pct":1.0850552094,"comments_per_1k":0.3553077512,"year":2023,"franchise":"Friends","dea":0.1315985592},{"video_id":"XpD9Lg7DE0Q","title":"美劇Friends輕鬆學英文 | 聽力突破不卡關 Friends 六人行 - No.7","publish_date_str":"2023-05-27","duration_sec":482,"views":43471,"likes":498,"comments":38,"url":"https:\/\/www.youtube.com\/watch?v=XpD9Lg7DE0Q","duration_min":8.0333333333,"age_days":1293,"views_per_day":33.6202629544,"like_rate_pct":1.1455913137,"comments_per_1k":0.8741459824,"year":2023,"franchise":"Friends","dea":0.3312016084},{"video_id":"5wrZ6vP2cxQ","title":"美語必學：六人行中最常見的生活英文短句 Friends 六人行 - No.6","publish_date_str":"2023-05-26","duration_sec":676,"views":62144,"likes":749,"comments":24,"url":"https:\/\/www.youtube.com\/watch?v=5wrZ6vP2cxQ","duration_min":11.2666666667,"age_days":1294,"views_per_day":48.0247295209,"like_rate_pct":1.2052651905,"comments_per_1k":0.386199794,"year":2023,"franchise":"Friends","dea":0.1555993668},{"video_id":"MjB04kz-5J4","title":"六人行教你地道英文口說技巧 | 美劇學習 Friends 六人行 - No.5","publish_date_str":"2023-05-25","duration_sec":518,"views":62825,"likes":706,"comments":37,"url":"https:\/\/www.youtube.com\/watch?v=MjB04kz-5J4","duration_min":8.6333333333,"age_days":1295,"views_per_day":48.5135135135,"like_rate_pct":1.1237564664,"comments_per_1k":0.5889375249,"year":2023,"franchise":"Friends","dea":0.3000736377},{"video_id":"QvdUROVkTqA","title":"看美劇學英文：Friends教你地道美式口語  Friends 六人行 - No.4","publish_date_str":"2023-05-24","duration_sec":585,"views":87937,"likes":1126,"comments":38,"url":"https:\/\/www.youtube.com\/watch?v=QvdUROVkTqA","duration_min":9.75,"age_days":1296,"views_per_day":67.8526234568,"like_rate_pct":1.280462149,"comments_per_1k":0.4321275459,"year":2023,"franchise":"Friends","dea":0.2728874791},{"video_id":"5favYvhCWjs","title":"跟著六人行學英文：零基礎也能聽懂美劇  Friends 六人行 - No.2","publish_date_str":"2022-05-05","duration_sec":495,"views":161904,"likes":1203,"comments":60,"url":"https:\/\/www.youtube.com\/watch?v=5favYvhCWjs","duration_min":8.25,"age_days":1680,"views_per_day":96.3714285714,"like_rate_pct":0.7430329084,"comments_per_1k":0.3705899792,"year":2022,"franchise":"Friends","dea":0.50921587},{"video_id":"WxCJ-LOwX0Y","title":"零基礎看美劇學英文：老友記第一季入門指南 Friends No.1","publish_date_str":"2022-05-05","duration_sec":815,"views":630603,"likes":6026,"comments":194,"url":"https:\/\/www.youtube.com\/watch?v=WxCJ-LOwX0Y","duration_min":13.5833333333,"age_days":1680,"views_per_day":375.3589285714,"like_rate_pct":0.9555932972,"comments_per_1k":0.3076420505,"year":2022,"franchise":"Friends","dea":1.0},{"video_id":"Bou07RLNdCk","title":"六人行看美劇學英文：從零開始的進階指南 Friends 六人行 - No.3","publish_date_str":"2022-05-03","duration_sec":612,"views":120785,"likes":917,"comments":53,"url":"https:\/\/www.youtube.com\/watch?v=Bou07RLNdCk","duration_min":10.2,"age_days":1682,"views_per_day":71.8103448276,"like_rate_pct":0.7592002318,"comments_per_1k":0.4387962081,"year":2022,"franchise":"Friends","dea":0.3638147699}];
+var REF_LABEL = "2026-12-10";
+var state = { sortKey:null, sortDir:-1 };
+var charts = {};
+function fmt(n){ return Math.round(n).toLocaleString("en-US"); }
+function fmt2(n){ return (Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2}); }
+function median(a){ if(!a.length) return 0; var s=a.slice().sort(function(x,y){return x-y}); var m=Math.floor(s.length/2); return s.length%2? s[m] : (s[m-1]+s[m])/2; }
+function mean(a){ return a.length? a.reduce(function(s,x){return s+x},0)/a.length : 0; }
+function quantile(sorted,q){ if(!sorted.length) return 0; var pos=(sorted.length-1)*q, b=Math.floor(pos), r=pos-b; return sorted[b+1]!==undefined? sorted[b]+r*(sorted[b+1]-sorted[b]) : sorted[b]; }
+function pearson(xs,ys){ var n=xs.length, mx=mean(xs), my=mean(ys), num=0,dx=0,dy=0; for(var i=0;i<n;i++){ num+=(xs[i]-mx)*(ys[i]-my); dx+=(xs[i]-mx)*(xs[i]-mx); dy+=(ys[i]-my)*(ys[i]-my);} return dx&&dy? num/Math.sqrt(dx*dy):0; }
+function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function destroy(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+function baseOpts(extra){ var o={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:cssVar("--muted")}}}}; if(extra) for(var k in extra) o[k]=extra[k]; return o; }
+function scaleCol(){ return {ticks:{color:cssVar("--muted")},grid:{color:cssVar("--line")}}; }
+
+/* ---------- filters ---------- */
+var yearsAll = Array.from(new Set(RAW.map(function(d){return d.year}))).sort(function(a,b){return b-a});
+var yc = document.getElementById("yearChecks");
+yearsAll.forEach(function(y){
+  var lab=document.createElement("label");
+  var cb=document.createElement("input"); cb.type="checkbox"; cb.value=y; cb.checked=true; cb.addEventListener("change", refresh);
+  lab.appendChild(cb); lab.appendChild(document.createTextNode(y+" 年")); yc.appendChild(lab);
+});
+var maxViews = Math.max.apply(null, RAW.map(function(d){return d.views}));
+document.getElementById("minViews").max = maxViews;
+["kw","topN","rankMetric","sx","sy","ssize"].forEach(function(id){ document.getElementById(id).addEventListener("input", refresh); document.getElementById(id).addEventListener("change", refresh); });
+["dedup","logx","logy"].forEach(function(id){ document.getElementById(id).addEventListener("change", refresh); });
+document.getElementById("minViews").addEventListener("input", function(){ document.getElementById("minViewsVal").textContent = fmt(+this.value); refresh(); });
+function durLabel(){ document.getElementById("durVal").textContent = "："+document.getElementById("durMin").value+" ～ "+document.getElementById("durMax").value+" 分"; }
+document.getElementById("durMin").addEventListener("input", function(){ var mx=document.getElementById("durMax"); if(+this.value>+mx.value) mx.value=this.value; durLabel(); refresh(); });
+document.getElementById("durMax").addEventListener("input", function(){ var mn=document.getElementById("durMin"); if(+this.value<+mn.value) mn.value=this.value; durLabel(); refresh(); });
+durLabel();
+document.getElementById("resetBtn").addEventListener("click", function(){
+  yc.querySelectorAll("input").forEach(function(cb){ cb.checked=true; });
+  document.getElementById("kw").value=""; var mv=document.getElementById("minViews"); mv.value=0; document.getElementById("minViewsVal").textContent="0";
+  document.getElementById("durMin").value=0; document.getElementById("durMax").value=53; durLabel();
+  document.getElementById("topN").value="10"; document.getElementById("dedup").checked=true; refresh();
+});
+
+var AXES = [["duration_min","時長（分鐘）"],["views","觀看次數"],["likes","按讚數"],["comments","留言數"],["age_days","上架天數"],["views_per_day","每日觀看"],["like_rate_pct","按讚率 %"],["comments_per_1k","每千觀看留言"],["duration_sec","時長（秒）"]];
+var sx=document.getElementById("sx"), sy=document.getElementById("sy");
+AXES.forEach(function(a){ sx.add(new Option(a[1],a[0])); sy.add(new Option(a[1],a[0])); });
+sx.value="duration_min"; sy.value="views";
+function axisLabel(k){ for(var i=0;i<AXES.length;i++) if(AXES[i][0]===k) return AXES[i][1]; return k; }
+
+function getFiltered(){
+  var selYears = Array.from(yc.querySelectorAll("input:checked")).map(function(cb){return +cb.value});
+  var kw = document.getElementById("kw").value.trim().toLowerCase();
+  var mv = +document.getElementById("minViews").value;
+  var dmin = +document.getElementById("durMin").value, dmax = +document.getElementById("durMax").value;
+  return RAW.filter(function(d){
+    if(selYears.indexOf(d.year)<0) return false;
+    if(d.views < mv) return false;
+    if(d.duration_min < dmin || d.duration_min > dmax) return false;
+    if(kw && d.title.toLowerCase().indexOf(kw)<0) return false;
+    return true;
+  });
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tabs button").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    document.querySelectorAll(".tabs button").forEach(function(b){ b.setAttribute("aria-selected","false"); });
+    btn.setAttribute("aria-selected","true");
+    document.querySelectorAll(".panel").forEach(function(p){ p.classList.remove("active"); });
+    document.getElementById("panel-"+btn.dataset.tab).classList.add("active");
+    refresh();
+  });
+});
+
+/* ---------- renderers ---------- */
+function renderKPIs(f){
+  var totalViews=f.reduce(function(s,d){return s+d.views},0), totalComments=f.reduce(function(s,d){return s+d.comments},0);
+  var kpis=[
+    ["影片數", fmt(f.length), "篩選後支數（全部 103 支）"],
+    ["總觀看", fmt(totalViews), "累積至今"],
+    ["觀看中位數", fmt(median(f.map(function(d){return d.views}))), "單支影片"],
+    ["平均按讚率", fmt2(mean(f.map(function(d){return d.like_rate_pct})))+"%", "讚 ÷ 觀看"],
+    ["平均時長", fmt2(mean(f.map(function(d){return d.duration_min})))+" 分", "單支平均"],
+    ["總留言", fmt(totalComments), "累積至今"]
+  ];
+  document.getElementById("kpis").innerHTML = kpis.map(function(k){ return '<div class="kpi"><div class="k-lab">'+k[0]+'</div><div class="k-val">'+k[1]+'</div><div class="k-sub">'+k[2]+'</div></div>'; }).join("");
+}
+function statsRow(vals){
+  var s=vals.slice().sort(function(a,b){return a-b});
+  return {n:s.length, mean:mean(s), std: s.length>1? Math.sqrt(s.reduce(function(t,x){return t+Math.pow(x-mean(s),2)},0)/(s.length-1)):0, min:s[0]||0, q1:quantile(s,.25), med:quantile(s,.5), q3:quantile(s,.75), max:s[s.length-1]||0};
+}
+function renderEDA(f){
+  var cols=["video_id","title","publish_date_str","duration_sec","views","likes","comments","url"];
+  var miss = cols.map(function(c){ var m=f.filter(function(d){return d[c]===null||d[c]===undefined||d[c]===""}).length; return "<td>"+m+"</td>"; }).join("");
+  document.getElementById("missingTbl").innerHTML = '<div class="tbl-scroll"><table><tr>'+cols.map(function(c){return "<th class='t'>"+c+"</th>"}).join("")+'</tr><tr>'+miss+'</tr></table></div><p class="note" style="margin-top:6px">本批資料 8 個原始欄位皆無遺漏（留空欄位數 0）。</p>';
+  var dcols=[["duration_min","時長（分鐘）"],["views","觀看"],["likes","按讚"],["comments","留言"],["views_per_day","每日觀看"],["like_rate_pct","按讚率 %"]];
+  var rows=dcols.map(function(c){ var r=statsRow(f.map(function(d){return d[c[0]]})); return "<tr><td class='t'>"+c[1]+"</td><td>"+r.n+"</td><td>"+fmt2(r.mean)+"</td><td>"+fmt2(r.std)+"</td><td>"+fmt2(r.min)+"</td><td>"+fmt2(r.q1)+"</td><td>"+fmt2(r.med)+"</td><td>"+fmt2(r.q3)+"</td><td>"+fmt2(r.max)+"</td></tr>"; }).join("");
+  document.getElementById("descTbl").innerHTML = "<table><tr><th class='t'>欄位</th><th>筆數</th><th>平均</th><th>標準差</th><th>最小</th><th>Q1</th><th>中位數</th><th>Q3</th><th>最大</th></tr>"+rows+"</table>";
+  // histogram log10 views
+  destroy("hist");
+  var bins={}, labels=[];
+  f.forEach(function(d){ var b=Math.floor(Math.log10(Math.max(d.views,1))*2)/2; bins[b]=(bins[b]||0)+1; });
+  var keys=Object.keys(bins).map(Number).sort(function(a,b){return a-b});
+  labels=keys.map(function(k){ return "10^"+k.toFixed(1); });
+  charts.hist=new Chart(document.getElementById("histChart"),{type:"bar",data:{labels:labels,datasets:[{label:"影片數",data:keys.map(function(k){return bins[k]}),backgroundColor:cssVar("--accent")}]},options:baseOpts({plugins:{legend:{display:false}},scales:{x:scaleCol(),y:scaleCol()}})});
+  renderBox(f);
+  renderHeat(f);
+  // outliers
+  var lv=f.map(function(d){return Math.log1p(d.views)}).sort(function(a,b){return a-b});
+  var q1=quantile(lv,.25), q3=quantile(lv,.75), thr=q3+1.5*(q3-q1);
+  var out=f.filter(function(d){return Math.log1p(d.views)>thr}).sort(function(a,b){return b.views-a.views});
+  document.getElementById("outlierTbl").innerHTML = "<p class='note'>共 "+out.length+" 支爆款（門檻約 "+fmt(Math.expm1? Math.exp(thr)-1 : Math.pow(Math.E,thr)-1)+" 次觀看）</p>"+videoTable(out,["date","title","views","likes","comments","vpd"]);
+}
+function renderBox(f){
+  var byYear={}; f.forEach(function(d){ (byYear[d.year]=byYear[d.year]||[]).push(Math.log10(Math.max(d.views,1))); });
+  var yrs=Object.keys(byYear).sort();
+  var W=Math.max(560, yrs.length*86), H=250, padL=44, padB=28, padT=10;
+  var all=f.map(function(d){return Math.log10(Math.max(d.views,1))}); var lo=Math.floor(Math.min.apply(null,all)), hi=Math.ceil(Math.max.apply(null,all));
+  function Y(v){ return padT+(hi-v)/(hi-lo)*(H-padT-padB); }
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="各年份觀看箱型圖">';
+  for(var g=lo; g<=hi; g++){ svg+='<line x1="'+padL+'" x2="'+W+'" y1="'+Y(g)+'" y2="'+Y(g)+'" stroke="'+cssVar("--line")+'"/><text x="'+(padL-6)+'" y="'+(Y(g)+4)+'" text-anchor="end" font-size="11" fill="'+cssVar("--muted")+'">10^'+g+'</text>'; }
+  yrs.forEach(function(y,i){
+    var vals=byYear[y].slice().sort(function(a,b){return a-b});
+    var q1v=quantile(vals,.25), med=quantile(vals,.5), q3v=quantile(vals,.75), iqr=q3v-q1v;
+    var wlo=q1v-1.5*iqr, whi=q3v+1.5*iqr;
+    var inVals=vals.filter(function(v){return v>=wlo&&v<=whi}); var mn=inVals[0], mx=inVals[inVals.length-1];
+    var cx=padL+ (i+0.5)*((W-padL)/yrs.length), bw=Math.min(46,(W-padL)/yrs.length*0.55);
+    svg+='<line x1="'+cx+'" x2="'+cx+'" y1="'+Y(mx)+'" y2="'+Y(mn)+'" stroke="'+cssVar("--muted")+'"/>';
+    svg+='<rect x="'+(cx-bw/2)+'" y="'+Y(q3v)+'" width="'+bw+'" height="'+Math.max(2,Y(q1v)-Y(q3v))+'" fill="'+cssVar("--accent")+'" fill-opacity="0.35" stroke="'+cssVar("--accent")+'"/>';
+    svg+='<line x1="'+(cx-bw/2)+'" x2="'+(cx+bw/2)+'" y1="'+Y(med)+'" y2="'+Y(med)+'" stroke="'+cssVar("--accent2")+'" stroke-width="2.5"/>';
+    vals.forEach(function(v){ if(v<wlo||v>whi) svg+='<circle cx="'+cx+'" cy="'+Y(v)+'" r="3" fill="'+cssVar("--accent2")+'"/>'; });
+    svg+='<text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle" font-size="12" fill="'+cssVar("--ink")+'">'+y+'</text>';
+  });
+  svg+="</svg>";
+  document.getElementById("boxPlot").innerHTML=svg;
+}
+function renderHeat(f){
+  var cols=[["duration_sec","時長"],["views","觀看"],["likes","按讚"],["comments","留言"],["age_days","上架天數"],["views_per_day","每日觀看"],["like_rate_pct","按讚率"]];
+  var logs=cols.map(function(c){ return f.map(function(d){ return Math.log1p(Math.max(d[c[0]],0)); }); });
+  var html='<div class="hcell"></div>'+cols.map(function(c){return '<div class="hcell">'+c[1]+"</div>"}).join("");
+  cols.forEach(function(c,i){
+    html+='<div class="hcell">'+c[1]+"</div>";
+    cols.forEach(function(c2,j){
+      var r=pearson(logs[i],logs[j]);
+      var t=(r+1)/2; var red=Math.round(33+(178-33)*t), grn=Math.round(90+(38-90)*t), blu=Math.round(140+(38-140)*t);
+      if(r>=0){ red=Math.round(226+(178-226)*r); grn=Math.round(242+(38-242)*r); blu=Math.round(238+(38-238)*r); }
+      else { red=Math.round(226+(37-226)*-r); grn=Math.round(242+(99-242)*-r); blu=Math.round(238+(235-238)*-r); }
+      var col="rgb("+red+","+grn+","+blu+")"; var tc=Math.abs(r)>0.55? "#fff":"var(--ink)";
+      html+='<div class="cell" style="background:'+col+';color:'+tc+'">'+r.toFixed(2)+"</div>";
+    });
+  });
+  var el=document.getElementById("heat"); el.style.gridTemplateColumns="64px repeat("+cols.length+",1fr)"; el.innerHTML=html;
+}
+function videoTable(list, cols){
+  var head={date:"發布日",franchise:"系列",title:"標題",views:"觀看",vpd:"每日觀看",likes:"按讚",likerate:"按讚率%",comments:"留言",dea:"DEA θ",dur:"時長(分)",age:"上架天數"};
+  var html="<table><tr>"+cols.map(function(c){return "<th class='"+(c==="title"||c==="franchise"?"t":"")+"'>"+head[c]+"</th>"}).join("")+"</tr>";
+  list.forEach(function(d){
+    var vals={date:d.publish_date_str, franchise:d.franchise, title:d.title, views:fmt(d.views), vpd:fmt2(d.views_per_day), likes:fmt(d.likes), likerate:fmt2(d.like_rate_pct), comments:fmt(d.comments), dea:d.dea.toFixed(3), dur:fmt2(d.duration_min), age:fmt(d.age_days)};
+    html+="<tr>"+cols.map(function(c){return "<td class='"+(c==="title"||c==="franchise"?"t":"")+"'>"+vals[c]+"</td>"}).join("")+"</tr>";
+  });
+  return html+"</table>";
+}
+function renderTrend(f){
+  var byMonth={};
+  f.forEach(function(d){ var m=d.publish_date_str.slice(0,7); (byMonth[m]=byMonth[m]||[]).push(d); });
+  var months=Object.keys(byMonth).sort();
+  destroy("monthly");
+  charts.monthly=new Chart(document.getElementById("monthlyChart"),{data:{labels:months,datasets:[
+    {type:"line",label:"觀看中位數",data:months.map(function(m){return median(byMonth[m].map(function(d){return d.views}))}),borderColor:cssVar("--accent2"),backgroundColor:cssVar("--accent2"),yAxisID:"y",tension:.25},
+    {type:"bar",label:"發布支數",data:months.map(function(m){return byMonth[m].length}),backgroundColor:cssVar("--accent"),yAxisID:"y1"}
+  ]},options:baseOpts({scales:{x:scaleCol(),y:Object.assign({position:"left",title:{display:true,text:"觀看中位數",color:cssVar("--muted")}},scaleCol()),y1:Object.assign({position:"right",grid:{drawOnChartArea:false},title:{display:true,text:"發布支數",color:cssVar("--muted")}},scaleCol())}})});
+  var byYear={}; f.forEach(function(d){ (byYear[d.year]=byYear[d.year]||[]).push(d); });
+  var yrs=Object.keys(byYear).sort();
+  destroy("yt"); destroy("yv");
+  charts.yt=new Chart(document.getElementById("yearTotalChart"),{type:"bar",data:{labels:yrs,datasets:[{label:"總觀看",data:yrs.map(function(y){return byYear[y].reduce(function(s,d){return s+d.views},0)}),backgroundColor:cssVar("--accent")}]},options:baseOpts({plugins:{legend:{display:false}},scales:{x:scaleCol(),y:scaleCol()}})});
+  charts.yv=new Chart(document.getElementById("yearVpdChart"),{type:"bar",data:{labels:yrs,datasets:[{label:"每日觀看中位數",data:yrs.map(function(y){return Math.round(median(byYear[y].map(function(d){return d.views_per_day})))}),backgroundColor:cssVar("--accent2")}]},options:baseOpts({plugins:{legend:{display:false}},scales:{x:scaleCol(),y:scaleCol()}})});
+  var rows=yrs.map(function(y){ var g=byYear[y]; return "<tr><td>"+y+"</td><td>"+g.length+"</td><td>"+fmt(g.reduce(function(s,d){return s+d.views},0))+"</td><td>"+fmt(median(g.map(function(d){return d.views})))+"</td><td>"+fmt2(median(g.map(function(d){return d.views_per_day})))+"</td></tr>"; }).join("");
+  document.getElementById("yearTbl").innerHTML="<table><tr><th>年份</th><th>支數</th><th>總觀看</th><th>觀看中位數</th><th>每日觀看中位數</th></tr>"+rows+"</table>";
+}
+function dedupRank(f, metric){
+  var sorted=f.slice().sort(function(a,b){return b[metric]-a[metric]});
+  if(!document.getElementById("dedup").checked) return sorted;
+  var seen={}, out=[];
+  sorted.forEach(function(d){ if(d.franchise==="其他／單集"){ out.push(d); } else if(!seen[d.franchise]){ seen[d.franchise]=1; out.push(d); } });
+  return out.sort(function(a,b){return b[metric]-a[metric]});
+}
+function renderRank(f){
+  var metric=document.getElementById("rankMetric").value;
+  var topN=+document.getElementById("topN").value;
+  var ranked=dedupRank(f, metric);
+  var top=ranked.slice(0,topN).slice().reverse();
+  destroy("rank");
+  charts.rank=new Chart(document.getElementById("rankChart"),{type:"bar",data:{labels:top.map(function(d){return d.title.length>34? d.title.slice(0,34)+"…":d.title}),datasets:[{label:axisLabel(metric)||metric,data:top.map(function(d){return Math.round(d[metric]*100)/100}),backgroundColor:cssVar("--accent")}]},options:baseOpts({indexAxis:"y",plugins:{legend:{display:false},tooltip:{callbacks:{title:function(items){return top[items[0].dataIndex].title}}}},scales:{x:scaleCol(),y:{ticks:{color:cssVar("--muted"),font:{size:11}},grid:{color:cssVar("--line")}}}})});
+  document.getElementById("rankTbl").innerHTML=videoTable(ranked.slice(0,topN),["date","franchise","title","views","vpd","likes","likerate","comments"]);
+  // franchise summary
+  var byFr={}; f.forEach(function(d){ if(d.franchise!=="其他／單集"){ (byFr[d.franchise]=byFr[d.franchise]||[]).push(d); } });
+  var frs=Object.keys(byFr).map(function(k){ var g=byFr[k]; return {name:k, n:g.length, total:g.reduce(function(s,d){return s+d.views},0), med:median(g.map(function(d){return d.views})), max:Math.max.apply(null,g.map(function(d){return d.views}))}; }).sort(function(a,b){return b.total-a.total});
+  var topFr=frs.slice(0,15).slice().reverse();
+  destroy("fr");
+  charts.fr=new Chart(document.getElementById("frChart"),{type:"bar",data:{labels:topFr.map(function(x){return x.name}),datasets:[{label:"系列總觀看",data:topFr.map(function(x){return x.total}),backgroundColor:cssVar("--accent2")}]},options:baseOpts({indexAxis:"y",plugins:{legend:{display:false}},scales:{x:scaleCol(),y:scaleCol()}})});
+  document.getElementById("frTbl").innerHTML="<table><tr><th class='t'>系列</th><th>支數</th><th>總觀看</th><th>觀看中位數</th><th>單支最高</th></tr>"+frs.map(function(x){return "<tr><td class='t'>"+x.name+"</td><td>"+x.n+"</td><td>"+fmt(x.total)+"</td><td>"+fmt(x.med)+"</td><td>"+fmt(x.max)+"</td></tr>"}).join("")+"</table>";
+}
+function renderScatter(f){
+  var xk=sx.value, yk=sy.value, sk=document.getElementById("ssize").value;
+  var maxSize=Math.max.apply(null, f.map(function(d){return d[sk]}).concat([1]));
+  destroy("scatter");
+  charts.scatter=new Chart(document.getElementById("scatterChart"),{type:"scatter",data:{datasets:[{label:"影片",data:f.map(function(d){return {x:d[xk],y:d[yk],r:4+10*Math.sqrt(d[sk]/maxSize),title:d.title,url:d.url}}),backgroundColor:cssVar("--accent")}]},
+    options:baseOpts({plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return c.raw.title+"（"+axisLabel(xk)+" "+fmt2(c.raw.x)+"，"+axisLabel(yk)+" "+fmt2(c.raw.y)+"）"}}}},scales:{x:Object.assign({type:document.getElementById("logx").checked?"logarithmic":"linear",title:{display:true,text:axisLabel(xk),color:cssVar("--muted")}},scaleCol()),y:Object.assign({type:document.getElementById("logy").checked?"logarithmic":"linear",title:{display:true,text:axisLabel(yk),color:cssVar("--muted")}},scaleCol())},
+    onClick:function(evt,els){ if(els.length){ var d=charts.scatter.data.datasets[0].data[els[0].index]; if(d&&d.url) window.open(d.url,"_blank","noopener"); } }})});
+}
+function renderDEA(f){
+  var eff=f.slice().sort(function(a,b){return b.dea-a.dea});
+  var frontier=eff.filter(function(d){return d.dea>=0.999});
+  document.getElementById("deaKpis").innerHTML=
+    '<div class="kpi"><div class="k-lab">效率前緣影片（θ＝1）</div><div class="k-val">'+frontier.length+' 支</div><div class="k-sub">全樣本前緣共 3 支</div></div>'+
+    '<div class="kpi"><div class="k-lab">平均效率</div><div class="k-val">'+(f.length? mean(f.map(function(d){return d.dea})).toFixed(3):"—")+'</div><div class="k-sub">全樣本平均 0.210</div></div>'+
+    '<div class="kpi"><div class="k-lab">效率中位數</div><div class="k-val">'+(f.length? median(f.map(function(d){return d.dea})).toFixed(3):"—")+'</div><div class="k-sub">全樣本中位數 0.152</div></div>';
+  destroy("deah"); destroy("deas");
+  var bins=new Array(10).fill(0); f.forEach(function(d){ bins[Math.min(9,Math.floor(d.dea*10))]++; });
+  charts.deah=new Chart(document.getElementById("deaHist"),{type:"bar",data:{labels:["0–.1",".1–.2",".2–.3",".3–.4",".4–.5",".5–.6",".6–.7",".7–.8",".8–.9",".9–1"],datasets:[{label:"影片數",data:bins,backgroundColor:cssVar("--accent")}]},options:baseOpts({plugins:{legend:{display:false}},scales:{x:scaleCol(),y:scaleCol()}})});
+  charts.deas=new Chart(document.getElementById("deaScatter"),{type:"scatter",data:{datasets:[{label:"影片",data:f.map(function(d){return {x:d.duration_min,y:d.views,r:5,dea:d.dea,title:d.title}}),backgroundColor:f.map(function(d){return d.dea>=0.999? cssVar("--accent2"): cssVar("--accent")})}]},
+    options:baseOpts({plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return c.raw.title+"（θ＝"+c.raw.dea.toFixed(3)+"）"}}}},scales:{x:Object.assign({title:{display:true,text:"時長（分鐘）",color:cssVar("--muted")}},scaleCol()),y:Object.assign({type:"logarithmic",title:{display:true,text:"觀看（log）",color:cssVar("--muted")}},scaleCol())}})});
+  document.getElementById("frontierTbl").innerHTML=videoTable(frontier,["date","franchise","title","dur","age","views","likes","comments","dea"]);
+  var lowest=f.slice().sort(function(a,b){return a.dea-b.dea}).slice(0,10);
+  document.getElementById("lowestTbl").innerHTML=videoTable(lowest,["date","franchise","title","dur","age","views","likes","comments","dea"]);
+}
+function renderTable(f){
+  var list=f.slice();
+  if(state.sortKey){ list.sort(function(a,b){ var x=a[state.sortKey], y=b[state.sortKey]; return (typeof x==="string"? x.localeCompare(y): x-y)*state.sortDir; }); }
+  else list.sort(function(a,b){ return b.publish_date_str.localeCompare(a.publish_date_str); });
+  var cols=[["publish_date_str","發布日"],["franchise","系列"],["title","標題"],["duration_min","時長(分)"],["views","觀看"],["views_per_day","每日觀看"],["likes","按讚"],["like_rate_pct","按讚率%"],["comments","留言"],["comments_per_1k","每千觀看留言"]];
+  var html="<table><tr>"+cols.map(function(c){return "<th class='"+(c[0]==="title"||c[0]==="franchise"?"t":"")+"' data-k='"+c[0]+"' style='cursor:pointer'>"+c[1]+"</th>"}).join("")+"<th>連結</th></tr>";
+  list.forEach(function(d){
+    html+="<tr><td>"+d.publish_date_str+"</td><td class='t'>"+d.franchise+"</td><td class='t'>"+d.title+"</td><td>"+fmt2(d.duration_min)+"</td><td>"+fmt(d.views)+"</td><td>"+fmt2(d.views_per_day)+"</td><td>"+fmt(d.likes)+"</td><td>"+fmt2(d.like_rate_pct)+"</td><td>"+fmt(d.comments)+"</td><td>"+fmt2(d.comments_per_1k)+"</td><td><a href='"+d.url+"' target='_blank' rel='noopener'>開啟 ↗</a></td></tr>";
+  });
+  html+="</table>";
+  var el=document.getElementById("dataTbl"); el.innerHTML=html;
+  el.querySelectorAll("th[data-k]").forEach(function(th){ th.addEventListener("click", function(){ var k=th.dataset.k; if(state.sortKey===k) state.sortDir*=-1; else { state.sortKey=k; state.sortDir=-1; } renderTable(getFiltered()); }); });
+}
+document.getElementById("dlBtn").addEventListener("click", function(){
+  var f=getFiltered();
+  var head="video_id,title,publish_date,duration_sec,views,likes,comments,url,franchise,duration_min,age_days,views_per_day,like_rate_pct,comments_per_1k,dea_efficiency\n";
+  function esc(v){ v=String(v); return /[",\n]/.test(v)? '"'+v.replace(/"/g,'""')+'"': v; }
+  var body=f.map(function(d){ return [d.video_id,d.title,d.publish_date_str,d.duration_sec,d.views,d.likes,d.comments,d.url,d.franchise,d.duration_min.toFixed(2),d.age_days,d.views_per_day.toFixed(2),d.like_rate_pct.toFixed(2),d.comments_per_1k.toFixed(2),d.dea.toFixed(4)].map(esc).join(","); }).join("\n");
+  var blob=new Blob(["\ufeff"+head+body],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="filtered_videos.csv"; a.click(); setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+});
+
+function refresh(){
+  var f=getFiltered();
+  document.getElementById("filterCount").textContent="目前顯示 "+f.length+" / 103 支";
+  document.getElementById("emptyMsg").style.display = f.length? "none":"block";
+  renderKPIs(f);
+  if(!f.length) return;
+  var active=document.querySelector(".panel.active").id;
+  if(active==="panel-eda") renderEDA(f);
+  else if(active==="panel-trend") renderTrend(f);
+  else if(active==="panel-rank") renderRank(f);
+  else if(active==="panel-scatter") renderScatter(f);
+  else if(active==="panel-dea") renderDEA(f);
+  else if(active==="panel-table") renderTable(f);
+}
+refresh();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>

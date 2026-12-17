@@ -2,6 +2,7 @@
 
 分析 YouTube 頻道「看美劇學英文 with Bella」(@englishwithbella) 公開長影片的 Streamlit 互動儀表板。
 
+- PWA 固定連結（GitHub Pages，可安裝、離線開啟）：https://jerry92916.github.io/englishwithbella-dashboard/
 - 線上儀表板（Muse 網頁版）：https://is.gd/1xlA1T
 - 資料：103 支公開長影片（不含 Shorts、直播與會員限定），欄位為
   `video_id, title, publish_date, duration_sec, views, likes, comments, url`。
@@ -17,6 +18,15 @@
 - 互動散佈：自選 X／Y 軸、點大小與 log 尺度
 - DEA 效率：CCR 投入導向（投入＝時長＋上架天數，產出＝觀看＋按讚＋留言）
 - 資料表：可下載篩選後 CSV；側邊欄也可上傳同格式 CSV 即時重算
+
+## PWA 版本
+
+`index.html` + `manifest.webmanifest` + `sw.js` + `icons/icon.svg` +
+`assets/chart.umd.min.js` 組成可安裝的 PWA，透過 GitHub Pages 發布，
+固定連結如上。版本由 `sw.js` 的 `VERSION` 管理（目前 v1.0.0）：
+每次發布新版遞增版本號，舊快取自動清除，使用者重新開啟即更新。
+PWA 內嵌數據為 2026-12-10 快照（DEA 以全 103 支預先求解）；
+`data.csv` 為較新的 2026-12-16 快照，供 Streamlit 版使用。
 
 ## 本機執行
 
